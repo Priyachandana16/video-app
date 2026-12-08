@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/theme/app_colors.dart';
 
@@ -16,6 +17,8 @@ class CustomTextField extends StatelessWidget {
   final String? Function(String?)? validator;
   final bool readOnly;
   final VoidCallback? onTap;
+  final int? minLength;
+  final int? maxLength;
 
   const CustomTextField({
     super.key,
@@ -32,22 +35,81 @@ class CustomTextField extends StatelessWidget {
     this.validator,
     this.readOnly = false,
     this.onTap,
+    this.minLength,
+    this.maxLength,
   });
+
+  Widget _buildHeaderRow() {
+    final hasMax = maxLength != null && maxLength! > 0;
+    final hasMin = minLength != null && minLength! > 0;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.champagne,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ),
+        if (hasMax || hasMin) ...[
+          const SizedBox(width: 8),
+          if (controller != null)
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller!,
+              builder: (context, value, _) {
+                final len = value.text.length;
+                final isOverOrFull = hasMax && len >= maxLength!;
+                final isBelowMin = hasMin && len > 0 && len < minLength!;
+                final Color counterColor = isBelowMin
+                    ? Colors.orangeAccent
+                    : isOverOrFull
+                        ? AppColors.primaryGold
+                        : const Color(0xFF94A3B8);
+
+                final labelText = hasMax
+                    ? '$len/$maxLength'
+                    : '$len chars (min $minLength)';
+
+                return Text(
+                  labelText,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: counterColor,
+                  ),
+                );
+              },
+            )
+          else
+            Text(
+              hasMax ? '0/$maxLength' : 'min $minLength',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF94A3B8),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final hasMax = maxLength != null && maxLength! > 0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.champagne,
-            letterSpacing: 0.2,
-          ),
-        ),
+        _buildHeaderRow(),
         const SizedBox(height: 8),
         TextFormField(
           controller: controller,
@@ -59,6 +121,9 @@ class CustomTextField extends StatelessWidget {
           validator: validator,
           readOnly: readOnly,
           onTap: onTap,
+          inputFormatters: hasMax
+              ? [LengthLimitingTextInputFormatter(maxLength!)]
+              : null,
           style: GoogleFonts.plusJakartaSans(
             fontSize: 14,
             fontWeight: FontWeight.w500,

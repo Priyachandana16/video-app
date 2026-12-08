@@ -26,6 +26,8 @@ export interface TextElementConfig {
   fadeIn: number;
   fadeOut: number;
   rotation?: number;
+  minLength?: number;
+  maxLength?: number;
 }
 
 export interface ImageElementConfig {

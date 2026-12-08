@@ -372,6 +372,18 @@ class PersonalizationProvider extends ChangeNotifier {
         _creations.insert(0, newCreation);
         await StorageService.instance.saveCreation(newCreation);
 
+        if (!kIsWeb && _selectedTemplate != null) {
+          unawaited(ApiService.instance.recordGeneration(
+            id: newCreation.id,
+            templateId: _selectedTemplate!.id,
+            title: newCreation.title,
+            coupleNames: newCreation.coupleNames,
+            videoUrl: newCreation.videoUrl,
+            thumbnailUrl: _selectedTemplate!.thumbnailUrl,
+            userData: _data.toFormFields(),
+          ));
+        }
+
         notifyListeners();
         return true;
       } else {

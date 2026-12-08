@@ -174,16 +174,27 @@ async function getTemplateById(id) {
   };
 }
 
+function resolveOccasionId(category) {
+  const cat = (category || '').toLowerCase();
+  if (cat.includes('english')) return 'english_invitation';
+  if (cat.includes('saree') || cat.includes('voni')) return 'half_saree';
+  if (cat.includes('birth')) return 'birthday';
+  if (cat.includes('house') || cat.includes('gruha')) return 'housewarming';
+  if (cat.includes('engage') || cat.includes('nishchit')) return 'engagement';
+  if (cat.includes('ai')) return 'ai_generated';
+  return 'wedding';
+}
+
 /**
  * Admin creates a new template
  */
 async function createTemplate(templateData) {
-  const occasionId = (templateData.category || 'wedding').toLowerCase().replace(/\s+/g, '_');
+  const occasionId = templateData.occasion_id || templateData.occasionId || resolveOccasionId(templateData.category);
   const templateId = templateData.id || `tmpl_custom_${Date.now()}`;
 
   const templateRow = {
     id: templateId,
-    occasion_id: occasionId === 'wedding' || occasionId === 'birthday' || occasionId === 'half_saree' || occasionId === 'housewarming' || occasionId === 'engagement' || occasionId === 'ai_generated' ? occasionId : 'wedding',
+    occasion_id: occasionId,
     title: templateData.title || 'Untitled Royal Template',
     description: templateData.description || '',
     badge_text: templateData.badgeText || 'DYNAMIC TEMPLATE',
@@ -244,9 +255,13 @@ async function updateTemplate(id, templateData) {
   }
 
   const nextVersion = (current.current_version || 1) + 1;
+  const resolvedCategory = templateData.category || current.category;
+  const categoryChanged = templateData.category && templateData.category !== current.category;
+  const resolvedOccasion = templateData.occasion_id || templateData.occasionId || (categoryChanged ? resolveOccasionId(resolvedCategory) : (current.occasion_id || resolveOccasionId(resolvedCategory)));
 
   // Update master template row
   const updateFields = {
+    occasion_id: resolvedOccasion,
     title: templateData.title || current.title,
     description: templateData.description !== undefined ? templateData.description : current.description,
     badge_text: templateData.badgeText || current.badge_text,

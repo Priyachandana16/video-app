@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Film, Plus, Server, Layers, Video, LogOut, ShieldCheck } from 'lucide-react';
+import { Film, Plus, Server, Layers, Video, LogOut, ShieldCheck, Users } from 'lucide-react';
 
 interface NavbarProps {
   onNewTemplateClick?: () => void;
@@ -50,13 +50,28 @@ export default function Navbar({ onNewTemplateClick, activeTab = 'templates', on
         </Link>
 
         {onTabChange && (
-          <nav className="hidden md:flex items-center gap-1 bg-[#161622] p-1 rounded-xl border border-[#262638]">
+          <nav className="flex items-center gap-1 bg-[#161622] p-1 rounded-xl border border-[#262638]">
             <button
               onClick={() => onTabChange('templates')}
-              className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-amber-500/20 to-amber-600/20 text-[#FFE082] border border-amber-500/40 shadow-sm"
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                activeTab === 'templates'
+                  ? 'bg-gradient-to-r from-amber-500/20 to-amber-600/20 text-[#FFE082] border border-amber-500/40 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
             >
               <Layers className="w-3.5 h-3.5" />
               Templates Catalog
+            </button>
+            <button
+              onClick={() => onTabChange('customers')}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                activeTab === 'customers'
+                  ? 'bg-gradient-to-r from-amber-500/20 to-amber-600/20 text-[#FFE082] border border-amber-500/40 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              Customers & Downloads
             </button>
           </nav>
         )}

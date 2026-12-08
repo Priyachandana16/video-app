@@ -16,6 +16,7 @@ export default function CreateTemplateModal({ isOpen, categories, onClose, onCre
   const [title, setTitle] = useState('');
   const availableCategories = categories && categories.length > 0 ? categories : [
     'Wedding',
+    'English Invitation',
     'Half Saree',
     'Birthday',
     'Reception',
@@ -105,111 +106,23 @@ export default function CreateTemplateModal({ isOpen, categories, onClose, onCre
     const canvasHeight = orientation === '9:16' ? 1920 : 1080;
     const videoUrl = selectedVideo;
 
-    // Generate Photo Slots dynamically based on admin photo choice
+    // Start new templates cleanly without auto-injected old text/photo layers
     const generatedImageElements: ImageElementConfig[] = [];
-    if (hasPhoto && photoSlotsCount > 0) {
-      const slotDuration = Math.max(6, Math.min(15, Math.floor(duration / Math.max(photoSlotsCount, 1))));
-      for (let i = 1; i <= photoSlotsCount; i++) {
-        const start = (i - 1) * (slotDuration + 1) + 2;
-        const end = Math.min(duration, start + slotDuration);
-        generatedImageElements.push({
-          id: `img_${Date.now()}_${i}`,
-          field: `photo_${i}`,
-          label: i === 1 ? 'Bride / Main Portrait' : i === 2 ? 'Groom / Second Portrait' : `Photo Slot ${i}`,
-          x: orientation === '9:16' ? 240 : 680,
-          y: orientation === '9:16' ? 420 : 120,
-          width: orientation === '9:16' ? 600 : 560,
-          height: orientation === '9:16' ? 780 : 700,
-          fit: 'cover',
-          shape: 'rectangle',
-          startTime: start,
-          endTime: end,
-          animationType: i % 2 === 1 ? 'ink_reveal' : 'brush_stroke',
-          animationDuration: 1.2,
-          placeholderUrl: '/assets/candidate_screenshot.jpg',
-        });
-      }
-    }
+    const initialTextElements: TextElementConfig[] = [];
 
-    // Generate initial text elements tailored to category
-    const initialTextElements: TextElementConfig[] = [
-      {
-        id: `txt_${Date.now()}_1`,
-        field: 'ceremonyTitle',
-        label: category.toLowerCase().includes('birthday') ? 'Birthday Celebration' : 'Ceremony Title',
-        defaultText: category.toLowerCase().includes('birthday')
-          ? 'Happy Birthday Celebration'
-          : category.toLowerCase().includes('saree')
-          ? 'హాఫ్ శారీ ఫంక్షన్ / Half Saree Ceremony'
-          : 'శుభ వివాహం / Subha Vivaham',
-        x: canvasWidth / 2,
-        y: orientation === '9:16' ? 180 : 80,
-        fontSize: 44,
-        fontFamily: 'Ponnala',
-        fontColor: '#FFD700',
-        fontWeight: 'bold',
-        strokeEnabled: false,
-        strokeWidth: 2,
-        strokeColor: '#000000',
-        animationType: 'fade',
-        textAlign: 'center',
-        startTime: 2.0,
-        endTime: Math.min(duration, 25.0),
-        fadeIn: 0.8,
-        fadeOut: 0.8,
-      },
-      {
-        id: `txt_${Date.now()}_2`,
-        field: 'groomName',
-        label: category.toLowerCase().includes('birthday') ? 'Celebrant Name' : 'Groom Name',
-        defaultText: category.toLowerCase().includes('birthday') ? 'Chi. Sai Krishna' : 'Sai Krishna',
-        x: canvasWidth / 2,
-        y: orientation === '9:16' ? 1380 : 820,
-        fontSize: 50,
-        fontFamily: 'NTR',
-        fontColor: '#FFF8E7',
-        fontWeight: 'bold',
-        strokeEnabled: false,
-        strokeWidth: 2,
-        strokeColor: '#000000',
-        animationType: 'slide',
-        textAlign: 'center',
-        startTime: 8.0,
-        endTime: Math.min(duration, 38.0),
-        fadeIn: 0.8,
-        fadeOut: 0.8,
-      },
-      {
-        id: `txt_${Date.now()}_3`,
-        field: 'brideName',
-        label: category.toLowerCase().includes('birthday') ? 'Parents Blessing' : 'Bride Name',
-        defaultText: category.toLowerCase().includes('birthday') ? 'With love from Parents & Family' : 'Deepika',
-        x: canvasWidth / 2,
-        y: orientation === '9:16' ? 1480 : 890,
-        fontSize: 48,
-        fontFamily: 'Potti Sreeramulu',
-        fontColor: '#FFE082',
-        fontWeight: 'normal',
-        strokeEnabled: false,
-        strokeWidth: 2,
-        strokeColor: '#000000',
-        animationType: 'fade',
-        textAlign: 'center',
-        startTime: 12.0,
-        endTime: Math.min(duration, 42.0),
-        fadeIn: 0.8,
-        fadeOut: 0.8,
-      },
-    ];
-
-    const occasion_id = category.toLowerCase().includes('saree')
+    const catLower = category.toLowerCase();
+    const occasion_id = catLower.includes('english')
+      ? 'english_invitation'
+      : catLower.includes('saree')
       ? 'half_saree'
-      : category.toLowerCase().includes('birth')
+      : catLower.includes('birth')
       ? 'birthday'
-      : category.toLowerCase().includes('house') || category.toLowerCase().includes('gruha')
+      : catLower.includes('house') || catLower.includes('gruha')
       ? 'housewarming'
-      : category.toLowerCase().includes('engage')
+      : catLower.includes('engage')
       ? 'engagement'
+      : catLower.includes('ai')
+      ? 'ai_generated'
       : 'wedding';
 
     const newTemplatePayload: Partial<InvitationTemplate> & { occasion_id?: string } = {
@@ -454,7 +367,7 @@ export default function CreateTemplateModal({ isOpen, categories, onClose, onCre
                 ))}
               </div>
               <p className="text-[11px] text-slate-500 mt-2">
-                Auto-configures {photoSlotsCount} independent portrait layer{photoSlotsCount > 1 ? 's' : ''} on the timeline.
+                Starts with a clean canvas (no auto-filled old layers). Add your desired photo slots inside the Timeline Editor.
               </p>
             </div>
           )}

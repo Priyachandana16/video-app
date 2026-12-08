@@ -81,27 +81,40 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
     );
   }
 
+  String _elementKey(TemplateTextElement txtEl, int index) {
+    if (txtEl.id.isNotEmpty) return txtEl.id;
+    if (txtEl.field.isNotEmpty) return '${txtEl.field}_$index';
+    return 'text_layer_$index';
+  }
+
   void _initDynamicControllers(TemplateModel tmpl) {
     final p = context.read<PersonalizationProvider>().data;
-    for (final txtEl in tmpl.textElements) {
-      if (!_dynamicControllers.containsKey(txtEl.field)) {
-        final existingVal = p.getCustomText(txtEl.field);
-        // Start empty so the template default text shows as low-opacity placeholder hint
-        final initialVal = existingVal.isNotEmpty ? existingVal : '';
-        _dynamicControllers[txtEl.field] = TextEditingController(text: initialVal);
+    for (int i = 0; i < tmpl.textElements.length; i++) {
+      final txtEl = tmpl.textElements[i];
+      final key = _elementKey(txtEl, i);
+      if (!_dynamicControllers.containsKey(key)) {
+        final existingById = txtEl.id.isNotEmpty ? p.getCustomText(txtEl.id) : '';
+        final existingByField = txtEl.field.isNotEmpty ? p.getCustomText(txtEl.field) : '';
+        final initialVal = existingById.isNotEmpty
+            ? existingById
+            : (existingByField.isNotEmpty ? existingByField : '');
+        _dynamicControllers[key] = TextEditingController(text: initialVal);
       }
     }
   }
 
-  TextEditingController _getControllerForElement(TemplateTextElement txtEl) {
-    if (!_dynamicControllers.containsKey(txtEl.field)) {
+  TextEditingController _getControllerForElement(TemplateTextElement txtEl, int index) {
+    final key = _elementKey(txtEl, index);
+    if (!_dynamicControllers.containsKey(key)) {
       final p = context.read<PersonalizationProvider>().data;
-      final existingVal = p.getCustomText(txtEl.field);
-      // Start empty so the template default text shows as low-opacity placeholder hint
-      final initialVal = existingVal.isNotEmpty ? existingVal : '';
-      _dynamicControllers[txtEl.field] = TextEditingController(text: initialVal);
+      final existingById = txtEl.id.isNotEmpty ? p.getCustomText(txtEl.id) : '';
+      final existingByField = txtEl.field.isNotEmpty ? p.getCustomText(txtEl.field) : '';
+      final initialVal = existingById.isNotEmpty
+          ? existingById
+          : (existingByField.isNotEmpty ? existingByField : '');
+      _dynamicControllers[key] = TextEditingController(text: initialVal);
     }
-    return _dynamicControllers[txtEl.field]!;
+    return _dynamicControllers[key]!;
   }
 
   IconData _getIconForField(String field) {
@@ -119,7 +132,8 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
 
   Future<void> _fetchFullTemplateConfig() async {
     final active = _getActiveTemplate();
-    if (active.imageElements.isEmpty || active.textElements.isEmpty) {
+    _initDynamicControllers(active);
+    try {
       final full = await ApiService.instance.getTemplateById(active.id);
       if (full != null && mounted) {
         setState(() {
@@ -127,9 +141,7 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
           _initDynamicControllers(full);
         });
       }
-    } else {
-      _initDynamicControllers(active);
-    }
+    } catch (_) {}
   }
 
   @override
@@ -179,11 +191,19 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
 
     if (tmpl.textElements.isNotEmpty) {
       final Map<String, String> values = {};
-      for (final txtEl in tmpl.textElements) {
-        final ctrl = _getControllerForElement(txtEl);
+      for (int i = 0; i < tmpl.textElements.length; i++) {
+        final txtEl = tmpl.textElements[i];
+        final ctrl = _getControllerForElement(txtEl, i);
         final entered = ctrl.text.trim();
-        // If left empty, smoothly use the template default text from admin
-        values[txtEl.field] = entered.isNotEmpty ? entered : txtEl.defaultText;
+        final resolvedVal = entered.isNotEmpty ? entered : txtEl.defaultText;
+        final elKey = _elementKey(txtEl, i);
+        values[elKey] = resolvedVal;
+        if (txtEl.id.isNotEmpty) {
+          values[txtEl.id] = resolvedVal;
+        }
+        if (txtEl.field.isNotEmpty && (!values.containsKey(txtEl.field) || entered.isNotEmpty)) {
+          values[txtEl.field] = resolvedVal;
+        }
       }
       provider.updateCustomTexts(values);
 
@@ -1698,21 +1718,30 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
                 const SizedBox(height: 16),
 
                 if (tmpl.textElements.isNotEmpty) ...[
-                  ...tmpl.textElements.map((txtEl) {
-                    final ctrl = _getControllerForElement(txtEl);
-                    final isDate = txtEl.field.toLowerCase().contains('date');
+                  ...tmpl.textElements.asMap().entries.map((entry) {
+                    final idx = entry.key;
+                    final txtEl = entry.value;
+                    final ctrl = _getControllerForElement(txtEl, idx);
+                    final isDate = txtEl.field.toLowerCase().contains('date') ||
+                        txtEl.label.toLowerCase().contains('date');
                     final isTime = txtEl.field.toLowerCase().contains('time') ||
-                        txtEl.field.toLowerCase().contains('muhurtham');
+                        txtEl.field.toLowerCase().contains('muhurtham') ||
+                        txtEl.label.toLowerCase().contains('muhurtham');
 
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 14),
                       child: CustomTextField(
-                        label: txtEl.label.isNotEmpty ? txtEl.label : txtEl.field,
+                        label: txtEl.label.isNotEmpty
+                            ? txtEl.label
+                            : (txtEl.field.isNotEmpty ? txtEl.field : 'Text ${idx + 1}'),
                         hint: txtEl.defaultText.isNotEmpty
                             ? txtEl.defaultText
-                            : 'Enter ${txtEl.label}',
+                            : 'Enter ${txtEl.label.isNotEmpty ? txtEl.label : "text"}',
                         controller: ctrl,
-                        prefixIcon: _getIconForField(txtEl.field),
+                        minLength: txtEl.minLength,
+                        maxLength: txtEl.maxLength,
+                        prefixIcon: _getIconForField(
+                            txtEl.field.isNotEmpty ? txtEl.field : txtEl.label),
                         suffixIcon: isDate
                             ? IconButton(
                                 icon: const Icon(Icons.calendar_today_rounded,
@@ -1734,12 +1763,27 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
                           }
                         },
                         validator: (v) {
+                          final trimmed = (v ?? '').trim();
+                          if (trimmed.isNotEmpty) {
+                            if (txtEl.minLength != null &&
+                                txtEl.minLength! > 0 &&
+                                trimmed.length < txtEl.minLength!) {
+                              return 'Minimum ${txtEl.minLength} characters required';
+                            }
+                            if (txtEl.maxLength != null &&
+                                txtEl.maxLength! > 0 &&
+                                trimmed.length > txtEl.maxLength!) {
+                              return 'Maximum ${txtEl.maxLength} characters allowed';
+                            }
+                            return null;
+                          }
                           if (txtEl.defaultText.isNotEmpty) {
                             return null; // Allows leaving empty to use the admin default placeholder
                           }
-                          return (v == null || v.trim().isEmpty)
-                              ? '${txtEl.label.isNotEmpty ? txtEl.label : txtEl.field} is required'
-                              : null;
+                          if (txtEl.minLength != null && txtEl.minLength! > 0) {
+                            return 'Minimum ${txtEl.minLength} characters required';
+                          }
+                          return '${txtEl.label.isNotEmpty ? txtEl.label : "Field"} is required';
                         },
                       ),
                     );

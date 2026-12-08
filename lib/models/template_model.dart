@@ -20,6 +20,8 @@ class TemplateTextElement {
   final double fadeIn;
   final double fadeOut;
   final double rotation;
+  final int? minLength;
+  final int? maxLength;
 
   TemplateTextElement({
     required this.id,
@@ -43,9 +45,13 @@ class TemplateTextElement {
     required this.fadeIn,
     required this.fadeOut,
     this.rotation = 0.0,
+    this.minLength,
+    this.maxLength,
   });
 
   factory TemplateTextElement.fromJson(Map<String, dynamic> json) {
+    final rawMin = json['minLength'] ?? json['min_length'];
+    final rawMax = json['maxLength'] ?? json['max_length'];
     return TemplateTextElement(
       id: json['id'] ?? '',
       field: json['field'] ?? 'customText',
@@ -68,6 +74,8 @@ class TemplateTextElement {
       fadeIn: (json['fadeIn'] as num?)?.toDouble() ?? 0.5,
       fadeOut: (json['fadeOut'] as num?)?.toDouble() ?? 0.5,
       rotation: (json['rotation'] as num?)?.toDouble() ?? 0.0,
+      minLength: rawMin is num ? rawMin.toInt() : int.tryParse(rawMin?.toString() ?? ''),
+      maxLength: rawMax is num ? rawMax.toInt() : int.tryParse(rawMax?.toString() ?? ''),
     );
   }
 
@@ -94,6 +102,8 @@ class TemplateTextElement {
       'fadeIn': fadeIn,
       'fadeOut': fadeOut,
       'rotation': rotation,
+      if (minLength != null) 'minLength': minLength,
+      if (maxLength != null) 'maxLength': maxLength,
     };
   }
 }
@@ -393,6 +403,8 @@ class TemplateModel {
       'thumbnailUrl': thumbnailUrl,
       'sampleResultPath': sampleResultPath,
       'templateThumbUrl': templateThumbUrl,
+      'canvasWidth': canvasWidth,
+      'canvasHeight': canvasHeight,
       'timelineConfig': timelineConfig,
       'masterVideoChromaKey': masterVideoChromaKey,
       'masterVideoChromaKeyColor': masterVideoChromaKeyColor,

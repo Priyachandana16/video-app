@@ -59,6 +59,40 @@ def hex_to_rgb(hex_str, default=(255, 215, 0)):
 def get_best_font(font_family, size, text=''):
     backend_dir = os.path.dirname(__file__)
     project_root = os.path.abspath(os.path.join(backend_dir, '..'))
+    fonts_dirs = [
+        os.path.join(backend_dir, 'assets', 'fonts'),
+        os.path.join(project_root, 'assets', 'fonts'),
+    ]
+
+    font_map = {
+        'ponnala': 'Ponnala.ttf',
+        'ntr': 'NTR.ttf',
+        'potti sreeramulu': 'PottiSreeramulu.ttf',
+        'pottisreeramulu': 'PottiSreeramulu.ttf',
+        'ramabhadra': 'ramabhadra.ttf',
+        'suranna': 'suranna.ttf',
+        'gidugu': 'Gidugu.ttf',
+        'peddana': 'Peddana-Regular.ttf',
+        'dhurjati': 'dhurjati.ttf',
+        'noto sans telugu': 'NotoSansTelugu.ttf',
+        'gurajada': 'Gurajada.ttf',
+        'lakkireddy': 'LakkiReddy.ttf',
+        'lakki reddy': 'LakkiReddy.ttf',
+        'mallanna': 'mallanna.ttf',
+        'mandali': 'Mandali-Regular.ttf',
+        'nats': 'NATS.ttf',
+        'ramaraja': 'Ramaraja-Regular.ttf',
+        'raviprakash': 'RaviPrakash.ttf',
+        'ravi prakash': 'RaviPrakash.ttf',
+        'sreekrushnadevaraya': 'SreeKrushnadevaraya.ttf',
+        'sree krushnadevaraya': 'SreeKrushnadevaraya.ttf',
+        'suravaram': 'Suravaram.ttf',
+        'syamalaramana': 'SyamalaRamana.ttf',
+        'syamala ramana': 'SyamalaRamana.ttf',
+        'tenaliramakrishna': 'TenaliRamakrishna-Regular.ttf',
+        'tenali ramakrishna': 'TenaliRamakrishna-Regular.ttf',
+        'timmana': 'TimmanaRegular.ttf',
+    }
 
     has_unicode = any(ord(c) > 127 for c in (text or ''))
     bundled_fonts = [
@@ -70,13 +104,30 @@ def get_best_font(font_family, size, text=''):
     ]
 
     candidates = []
+    fam_lower = (font_family or '').strip().lower()
+
+    # 1. Exact bundled Telugu/custom font match (highest priority!)
+    if fam_lower in font_map:
+        for fd in fonts_dirs:
+            fp = os.path.join(fd, font_map[fam_lower])
+            if os.path.exists(fp):
+                candidates.append(fp)
+
+    # 2. Scan font dirs for partial match
+    for fd in fonts_dirs:
+        if os.path.exists(fd):
+            for fname in os.listdir(fd):
+                if fam_lower and fam_lower.replace(' ', '') in fname.lower().replace('-', '').replace(' ', ''):
+                    fp = os.path.join(fd, fname)
+                    if fp not in candidates:
+                        candidates.append(fp)
+
     if has_unicode:
         for bf in bundled_fonts:
-            if os.path.exists(bf):
+            if bf not in candidates and os.path.exists(bf):
                 candidates.append(bf)
 
-    fam_lower = (font_family or '').lower()
-    if 'cinzel' in fam_lower:
+    if 'cinzel' in fam_lower or 'tinos' in fam_lower or 'neuton' in fam_lower:
         candidates.extend(["georgia.ttf", "times.ttf", "palatino.ttf", "segoeui.ttf"])
     elif 'playfair' in fam_lower:
         candidates.extend(["georgia.ttf", "times.ttf", "arial.ttf"])
@@ -89,13 +140,16 @@ def get_best_font(font_family, size, text=''):
 
     for fn in candidates:
         try:
-            return ImageFont.truetype(fn, size)
+            return ImageFont.truetype(fn, max(6, int(size)))
         except Exception:
             continue
     try:
-        return ImageFont.load_default()
+        return ImageFont.load_default(size=max(6, int(size)))
     except Exception:
-        return None
+        try:
+            return ImageFont.load_default()
+        except Exception:
+            return None
 
 def render_text_image(text, font_family, font_size, font_color, align, max_box_w=1600):
     """Render antialiased text onto a tightly-bounded RGBA image, returning (img, w, h)."""
@@ -409,7 +463,8 @@ def render_dynamic_invitation(config_path):
     # 2. Text Elements
     for idx, txt_el in enumerate(text_elements):
         field_key = txt_el.get('field', '')
-        text_val = user_data.get(field_key)
+        el_id = txt_el.get('id', '')
+        text_val = (user_data.get(el_id) if el_id else None) or (user_data.get(field_key) if field_key else None)
         if not text_val:
             if field_key == 'coupleNames':
                 text_val = f"{user_data.get('groomName', 'Sai Krishna')} & {user_data.get('brideName', 'Deepika')}"
@@ -424,11 +479,11 @@ def render_dynamic_invitation(config_path):
         dur = max(0.5, et - st)
         fi = float(txt_el.get('fadeIn', 0.5))
         fo = float(txt_el.get('fadeOut', 0.5))
-        orig_cx = int(txt_el.get('x', orig_canvas_w // 2))
-        orig_cy = int(txt_el.get('y', orig_canvas_h // 2))
+        orig_cx = int(float(txt_el.get('x', orig_canvas_w // 2)))
+        orig_cy = int(float(txt_el.get('y', orig_canvas_h // 2)))
         cx = int(round(orig_cx * scale_factor))
         cy = int(round(orig_cy * scale_factor))
-        font_size = max(14, int(round(int(txt_el.get('fontSize', 40)) * scale_factor)))
+        font_size = max(6, int(round(float(txt_el.get('fontSize', 40)) * scale_factor)))
 
         txt_img, bw, bh = render_text_image(
             str(text_val),

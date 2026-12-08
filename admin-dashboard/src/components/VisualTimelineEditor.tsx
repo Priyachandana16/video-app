@@ -43,17 +43,46 @@ import {
   Music,
   AlertCircle,
   Loader2,
+  Edit3,
+  FolderInput,
+  X,
 } from 'lucide-react';
 import { uploadDirectToSupabase } from '../lib/supabaseClient';
 
 interface VisualTimelineEditorProps {
   template: InvitationTemplate;
+  categories?: string[];
   onBack: () => void;
   onSave: (updatedTemplate: InvitationTemplate) => void;
 }
 
+/** Pack non-overlapping timeline clips into the minimum number of horizontal rows (lanes). */
+function packElementsIntoLanes<T extends { startTime: number; endTime: number }>(items: T[]): T[][] {
+  if (!items || items.length === 0) return [];
+  const sorted = [...items].sort((a, b) => a.startTime - b.startTime);
+  const lanes: { end: number; items: T[] }[] = [];
+  for (const item of sorted) {
+    const start = Number(item.startTime) || 0;
+    const end = Math.max(start + 0.5, Number(item.endTime) || start + 0.5);
+    let placed = false;
+    for (const lane of lanes) {
+      if (lane.end <= start + 0.05) {
+        lane.items.push(item);
+        lane.end = end;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      lanes.push({ end, items: [item] });
+    }
+  }
+  return lanes.map((l) => l.items);
+}
+
 export default function VisualTimelineEditor({
   template: initialTemplate,
+  categories,
   onBack,
   onSave,
 }: VisualTimelineEditorProps) {
@@ -92,6 +121,15 @@ export default function VisualTimelineEditor({
 
   // Timeline track filter: 'all' | 'video' | 'text' | 'image'
   const [trackFilter, setTrackFilter] = useState<'all' | 'video' | 'text' | 'image'>('all');
+  // Same-line compact horizontal packing toggle (defaults to true)
+  const [compactTimeline, setCompactTimeline] = useState<boolean>(true);
+  // Rename & Relocate modal inside editor
+  const [showMetaModal, setShowMetaModal] = useState<boolean>(false);
+  const [metaTitle, setMetaTitle] = useState<string>(initialTemplate?.title || '');
+  const [metaCategory, setMetaCategory] = useState<string>(initialTemplate?.category || 'Wedding');
+  const [metaReligion, setMetaReligion] = useState<string>(initialTemplate?.religion || 'Hindu');
+  const [metaBadgeText, setMetaBadgeText] = useState<string>(initialTemplate?.badgeText || '');
+  const [metaDescription, setMetaDescription] = useState<string>(initialTemplate?.description || '');
 
   // Fetch full template configuration if missing elements
   useEffect(() => {
@@ -107,6 +145,11 @@ export default function VisualTimelineEditor({
               textElements: (fullData.textElements && fullData.textElements.length > 0) ? fullData.textElements : (prev.textElements || []),
               imageElements: (fullData.imageElements && fullData.imageElements.length > 0) ? fullData.imageElements : (prev.imageElements || []),
             }));
+            setMetaTitle(fullData.title || '');
+            setMetaCategory(fullData.category || 'Wedding');
+            setMetaReligion(fullData.religion || 'Hindu');
+            setMetaBadgeText(fullData.badgeText || '');
+            setMetaDescription(fullData.description || '');
           }
         })
         .catch((err) => console.warn('Could not fetch full template details in editor:', err));
@@ -877,8 +920,10 @@ export default function VisualTimelineEditor({
         isPublished: true,
         textElements: template.textElements || [],
         imageElements: template.imageElements || [],
-        photoSlotsCount: (template.imageElements || []).length,
-        hasPhoto: (template.imageElements || []).length > 0,
+        photoSlotsCount: (template.imageElements || []).length > 0
+          ? (template.imageElements || []).length
+          : (template.photoSlotsCount || 0),
+        hasPhoto: (template.imageElements || []).length > 0 ? true : template.hasPhoto,
       };
       const res = await fetch(`/api/templates/${template.id}`, {
         method: 'PUT',
@@ -1005,9 +1050,28 @@ export default function VisualTimelineEditor({
               <span className="font-playfair text-sm font-bold text-white truncate max-w-xs sm:max-w-md">
                 {template.title}
               </span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                {template.category} • {template.religion || 'Hindu'}
+              </span>
               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
                 {template.orientation}
               </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMetaTitle(template.title || '');
+                  setMetaCategory(template.category || 'Wedding');
+                  setMetaReligion(template.religion || 'Hindu');
+                  setMetaBadgeText(template.badgeText || '');
+                  setMetaDescription(template.description || '');
+                  setShowMetaModal(true);
+                }}
+                className="flex items-center gap-1 px-2 py-0.5 rounded bg-[#1E1E2E] hover:bg-amber-500/20 text-slate-300 hover:text-amber-300 border border-[#2E2E44] text-[10px] font-semibold transition-colors"
+                title="Rename template or move to another category"
+              >
+                <Edit3 className="w-3 h-3" />
+                <span>Rename / Move</span>
+              </button>
             </div>
             <p className="text-[10px] text-slate-400">
               Canvas: {canvasWidth} × {canvasHeight}px • Duration: {duration}s
@@ -1405,7 +1469,7 @@ export default function VisualTimelineEditor({
                 const scale = getScale();
                 const left = txtEl.x * scale;
                 const top = txtEl.y * scale;
-                const fontSize = Math.max(12, (txtEl.fontSize || 36) * scale);
+                const fontSize = Math.max(4, (txtEl.fontSize || 36) * scale);
                 let displayText = resolveDisplayText(txtEl);
 
                 // Text animation and timing calculations
@@ -1841,6 +1905,53 @@ export default function VisualTimelineEditor({
                   onChange={(e) => updateTextElement(selectedTextElement.id, { defaultText: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl bg-[#171724] border border-[#2A2A3E] text-xs text-white outline-none"
                 />
+              </div>
+
+              {/* Character Length Limits (Min & Max Letters in App) */}
+              <div className="p-3 bg-[#161622] rounded-xl border border-[#26263A] space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-amber-300">
+                    Character Limits (Alignment Guard)
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {selectedTextElement.minLength || 0} - {selectedTextElement.maxLength ? `${selectedTextElement.maxLength} chars` : '∞'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Min Letters</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="200"
+                      value={selectedTextElement.minLength ?? ''}
+                      placeholder="0 (None)"
+                      onChange={(e) => {
+                        const val = e.target.value === '' ? undefined : Math.max(0, Number(e.target.value));
+                        updateTextElement(selectedTextElement.id, { minLength: val });
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#101018] border border-[#2A2A3E] text-xs text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Max Letters</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="500"
+                      value={selectedTextElement.maxLength ?? ''}
+                      placeholder="Unlimited"
+                      onChange={(e) => {
+                        const val = e.target.value === '' ? undefined : Math.max(1, Number(e.target.value));
+                        updateTextElement(selectedTextElement.id, { maxLength: val });
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#101018] border border-[#2A2A3E] text-xs text-amber-300 font-mono"
+                    />
+                  </div>
+                </div>
+                <p className="text-[10px] text-slate-500">
+                  Prevents overly long customer names from breaking alignment and shows live e.g. 7/15 counter in the app.
+                </p>
               </div>
 
               {/* Coordinates (X, Y) */}
@@ -3357,6 +3468,18 @@ export default function VisualTimelineEditor({
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
+              onClick={() => setCompactTimeline(!compactTimeline)}
+              className={`text-[10px] font-semibold px-2.5 py-0.5 rounded border transition-all ${
+                compactTimeline
+                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                  : 'bg-[#181826] text-slate-400 border-[#28283C] hover:text-white'
+              }`}
+              title="Pack non-overlapping text and photo clips onto the same horizontal track row"
+            >
+              {compactTimeline ? 'Same-Line Compact: ON' : 'Stacked Rows'}
+            </button>
+            <button
               onClick={addTextElement}
               className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30"
             >
@@ -3494,135 +3617,159 @@ export default function VisualTimelineEditor({
             </div>
           )}
 
-          {/* Text Overlay Tracks */}
+          {/* Text Overlay Tracks (Same-Line Packed Lanes OR Stacked) */}
           {(trackFilter === 'all' || trackFilter === 'text') &&
-            (template.textElements || []).map((txtEl) => {
-              const leftPct = (txtEl.startTime / duration) * 100;
-              const widthPct = Math.max(2, ((txtEl.endTime - txtEl.startTime) / duration) * 100);
-              const isSelected = selectedElementId === txtEl.id;
-              const isDraggingThis = timelineDrag && timelineDrag.id === txtEl.id;
+            (compactTimeline
+              ? packElementsIntoLanes(template.textElements || [])
+              : (template.textElements || []).map((t) => [t])
+            ).map((laneItems, laneIdx) => (
+              <div
+                key={`txt_lane_${laneIdx}`}
+                className="relative h-8 rounded bg-[#12121C] border border-[#1E1E2C] flex items-center"
+              >
+                <span className="absolute left-1.5 z-0 text-[9px] font-mono text-amber-500/40 pointer-events-none select-none">
+                  T{laneIdx + 1}
+                </span>
+                {laneItems.map((txtEl) => {
+                  const leftPct = (txtEl.startTime / duration) * 100;
+                  const widthPct = Math.max(2, ((txtEl.endTime - txtEl.startTime) / duration) * 100);
+                  const isSelected = selectedElementId === txtEl.id;
+                  const isDraggingThis = timelineDrag && timelineDrag.id === txtEl.id;
 
-              return (
-                <div key={txtEl.id} className="relative h-7 rounded bg-[#12121C] border border-[#1E1E2C] flex items-center">
-                  <div
-                    style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                    className={`absolute top-0.5 bottom-0.5 rounded-lg flex items-center justify-between text-[11px] font-semibold transition-shadow ${
-                      isSelected
-                        ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/30 ring-2 ring-amber-200 z-20'
-                        : 'bg-amber-950/70 hover:bg-amber-900/90 text-amber-200 border border-amber-500/40 z-10'
-                    }`}
-                  >
-                    {/* Left Trim Handle */}
+                  return (
                     <div
-                      onMouseDown={(e) => handleTimelineDragStart(e, txtEl.id, 'text', 'start', txtEl.startTime, txtEl.endTime)}
-                      className="absolute left-0 top-0 bottom-0 w-3 cursor-ew-resize hover:bg-amber-300/50 flex items-center justify-center rounded-l z-30 group/handle"
-                      title="Drag left/right to trim start time"
+                      key={txtEl.id}
+                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                      className={`absolute top-0.5 bottom-0.5 rounded-lg flex items-center justify-between text-[11px] font-semibold transition-shadow ${
+                        isSelected
+                          ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/30 ring-2 ring-amber-200 z-20'
+                          : 'bg-amber-950/75 hover:bg-amber-900/90 text-amber-200 border border-amber-500/40 z-10'
+                      }`}
                     >
-                      <div className="w-0.5 h-3 bg-amber-200/80 group-hover/handle:bg-white rounded-full pointer-events-none" />
-                    </div>
-
-                    {/* Middle Draggable Track Body */}
-                    <div
-                      onMouseDown={(e) => handleTimelineDragStart(e, txtEl.id, 'text', 'move', txtEl.startTime, txtEl.endTime)}
-                      className="flex-1 h-full flex items-center justify-between px-3 cursor-grab active:cursor-grabbing overflow-hidden select-none"
-                    >
-                      <div className="flex items-center gap-1.5 truncate pointer-events-none">
-                        <Type className="w-3 h-3 shrink-0" />
-                        <span className="truncate">{txtEl.field}: &ldquo;{txtEl.defaultText}&rdquo;</span>
+                      {/* Left Trim Handle */}
+                      <div
+                        onMouseDown={(e) => handleTimelineDragStart(e, txtEl.id, 'text', 'start', txtEl.startTime, txtEl.endTime)}
+                        className="absolute left-0 top-0 bottom-0 w-2.5 cursor-ew-resize hover:bg-amber-300/50 flex items-center justify-center rounded-l z-30 group/handle"
+                        title="Drag left/right to trim start time"
+                      >
+                        <div className="w-0.5 h-3 bg-amber-200/80 group-hover/handle:bg-white rounded-full pointer-events-none" />
                       </div>
-                      <span className="text-[9px] font-mono opacity-80 shrink-0 ml-1 pointer-events-none">
-                        {txtEl.startTime}s - {txtEl.endTime}s
-                      </span>
-                    </div>
 
-                    {/* Right Trim Handle */}
-                    <div
-                      onMouseDown={(e) => handleTimelineDragStart(e, txtEl.id, 'text', 'end', txtEl.startTime, txtEl.endTime)}
-                      className="absolute right-0 top-0 bottom-0 w-3 cursor-ew-resize hover:bg-amber-300/50 flex items-center justify-center rounded-r z-30 group/handle"
-                      title="Drag left/right to trim end time"
-                    >
-                      <div className="w-0.5 h-3 bg-amber-200/80 group-hover/handle:bg-white rounded-full pointer-events-none" />
-                    </div>
-
-                    {/* Live Timing Tooltip when dragging */}
-                    {isDraggingThis && (
-                      <div className="absolute -top-7 left-1/2 -translate-x-1/2 bg-black/95 text-amber-300 text-[10px] font-mono px-2 py-0.5 rounded shadow-xl border border-amber-500/50 pointer-events-none whitespace-nowrap z-50">
-                        {timelineDrag.mode === 'start'
-                          ? `Start: ${txtEl.startTime.toFixed(1)}s`
-                          : timelineDrag.mode === 'end'
-                          ? `End: ${txtEl.endTime.toFixed(1)}s`
-                          : `${txtEl.startTime.toFixed(1)}s - ${txtEl.endTime.toFixed(1)}s (${(txtEl.endTime - txtEl.startTime).toFixed(1)}s)`}
+                      {/* Middle Draggable Track Body */}
+                      <div
+                        onMouseDown={(e) => handleTimelineDragStart(e, txtEl.id, 'text', 'move', txtEl.startTime, txtEl.endTime)}
+                        className="flex-1 h-full flex items-center justify-between px-2.5 cursor-grab active:cursor-grabbing overflow-hidden select-none"
+                      >
+                        <div className="flex items-center gap-1 truncate pointer-events-none">
+                          <Type className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{txtEl.label || txtEl.field || txtEl.defaultText}</span>
+                        </div>
+                        <span className="text-[9px] font-mono opacity-80 shrink-0 ml-1 pointer-events-none hidden sm:inline">
+                          {txtEl.startTime}-{txtEl.endTime}s
+                        </span>
                       </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
 
-          {/* Image Overlay Tracks (Photo 1..5) */}
+                      {/* Right Trim Handle */}
+                      <div
+                        onMouseDown={(e) => handleTimelineDragStart(e, txtEl.id, 'text', 'end', txtEl.startTime, txtEl.endTime)}
+                        className="absolute right-0 top-0 bottom-0 w-2.5 cursor-ew-resize hover:bg-amber-300/50 flex items-center justify-center rounded-r z-30 group/handle"
+                        title="Drag left/right to trim end time"
+                      >
+                        <div className="w-0.5 h-3 bg-amber-200/80 group-hover/handle:bg-white rounded-full pointer-events-none" />
+                      </div>
+
+                      {/* Live Timing Tooltip when dragging */}
+                      {isDraggingThis && (
+                        <div className="absolute -top-7 left-1/2 -translate-x-1/2 bg-black/95 text-amber-300 text-[10px] font-mono px-2 py-0.5 rounded shadow-xl border border-amber-500/50 pointer-events-none whitespace-nowrap z-50">
+                          {timelineDrag.mode === 'start'
+                            ? `Start: ${txtEl.startTime.toFixed(1)}s`
+                            : timelineDrag.mode === 'end'
+                            ? `End: ${txtEl.endTime.toFixed(1)}s`
+                            : `${txtEl.startTime.toFixed(1)}s - ${txtEl.endTime.toFixed(1)}s (${(txtEl.endTime - txtEl.startTime).toFixed(1)}s)`}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+
+          {/* Image Overlay Tracks (Same-Line Packed Lanes OR Stacked) */}
           {(trackFilter === 'all' || trackFilter === 'image') &&
-            (template.imageElements || []).map((imgEl) => {
-              const leftPct = (imgEl.startTime / duration) * 100;
-              const widthPct = Math.max(2, ((imgEl.endTime - imgEl.startTime) / duration) * 100);
-              const isSelected = selectedElementId === imgEl.id;
-              const isDraggingThis = timelineDrag && timelineDrag.id === imgEl.id;
+            (compactTimeline
+              ? packElementsIntoLanes(template.imageElements || [])
+              : (template.imageElements || []).map((img) => [img])
+            ).map((laneItems, laneIdx) => (
+              <div
+                key={`img_lane_${laneIdx}`}
+                className="relative h-8 rounded bg-[#12121C] border border-[#1E1E2C] flex items-center"
+              >
+                <span className="absolute left-1.5 z-0 text-[9px] font-mono text-purple-400/40 pointer-events-none select-none">
+                  P{laneIdx + 1}
+                </span>
+                {laneItems.map((imgEl) => {
+                  const leftPct = (imgEl.startTime / duration) * 100;
+                  const widthPct = Math.max(2, ((imgEl.endTime - imgEl.startTime) / duration) * 100);
+                  const isSelected = selectedElementId === imgEl.id;
+                  const isDraggingThis = timelineDrag && timelineDrag.id === imgEl.id;
 
-              return (
-                <div key={imgEl.id} className="relative h-7 rounded bg-[#12121C] border border-[#1E1E2C] flex items-center">
-                  <div
-                    style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                    className={`absolute top-0.5 bottom-0.5 rounded-lg flex items-center justify-between text-[11px] font-semibold transition-shadow ${
-                      isSelected
-                        ? 'bg-purple-600 text-white shadow-lg shadow-purple-500/30 ring-2 ring-purple-300 z-20'
-                        : 'bg-purple-900/60 hover:bg-purple-800/80 text-purple-200 border border-purple-500/40 z-10'
-                    }`}
-                  >
-                    {/* Left Trim Handle */}
+                  return (
                     <div
-                      onMouseDown={(e) => handleTimelineDragStart(e, imgEl.id, 'image', 'start', imgEl.startTime, imgEl.endTime)}
-                      className="absolute left-0 top-0 bottom-0 w-3 cursor-ew-resize hover:bg-purple-400/50 flex items-center justify-center rounded-l z-30 group/handle"
-                      title="Drag left/right to trim start time"
+                      key={imgEl.id}
+                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                      className={`absolute top-0.5 bottom-0.5 rounded-lg flex items-center justify-between text-[11px] font-semibold transition-shadow ${
+                        isSelected
+                          ? 'bg-purple-600 text-white shadow-lg shadow-purple-500/30 ring-2 ring-purple-300 z-20'
+                          : 'bg-purple-900/60 hover:bg-purple-800/80 text-purple-200 border border-purple-500/40 z-10'
+                      }`}
                     >
-                      <div className="w-0.5 h-3 bg-purple-200/80 group-hover/handle:bg-white rounded-full pointer-events-none" />
-                    </div>
-
-                    {/* Middle Draggable Track Body */}
-                    <div
-                      onMouseDown={(e) => handleTimelineDragStart(e, imgEl.id, 'image', 'move', imgEl.startTime, imgEl.endTime)}
-                      className="flex-1 h-full flex items-center justify-between px-3 cursor-grab active:cursor-grabbing overflow-hidden select-none"
-                    >
-                      <div className="flex items-center gap-1.5 truncate pointer-events-none">
-                        <ImageIcon className="w-3 h-3 shrink-0" />
-                        <span className="truncate">{imgEl.field} ({imgEl.animationType})</span>
+                      {/* Left Trim Handle */}
+                      <div
+                        onMouseDown={(e) => handleTimelineDragStart(e, imgEl.id, 'image', 'start', imgEl.startTime, imgEl.endTime)}
+                        className="absolute left-0 top-0 bottom-0 w-2.5 cursor-ew-resize hover:bg-purple-400/50 flex items-center justify-center rounded-l z-30 group/handle"
+                        title="Drag left/right to trim start time"
+                      >
+                        <div className="w-0.5 h-3 bg-purple-200/80 group-hover/handle:bg-white rounded-full pointer-events-none" />
                       </div>
-                      <span className="text-[9px] font-mono opacity-80 shrink-0 ml-1 pointer-events-none">
-                        {imgEl.startTime}s - {imgEl.endTime}s
-                      </span>
-                    </div>
 
-                    {/* Right Trim Handle */}
-                    <div
-                      onMouseDown={(e) => handleTimelineDragStart(e, imgEl.id, 'image', 'end', imgEl.startTime, imgEl.endTime)}
-                      className="absolute right-0 top-0 bottom-0 w-3 cursor-ew-resize hover:bg-purple-400/50 flex items-center justify-center rounded-r z-30 group/handle"
-                      title="Drag left/right to trim end time"
-                    >
-                      <div className="w-0.5 h-3 bg-purple-200/80 group-hover/handle:bg-white rounded-full pointer-events-none" />
-                    </div>
-
-                    {/* Live Timing Tooltip when dragging */}
-                    {isDraggingThis && (
-                      <div className="absolute -top-7 left-1/2 -translate-x-1/2 bg-black/95 text-purple-300 text-[10px] font-mono px-2 py-0.5 rounded shadow-xl border border-purple-500/50 pointer-events-none whitespace-nowrap z-50">
-                        {timelineDrag.mode === 'start'
-                          ? `Start: ${imgEl.startTime.toFixed(1)}s`
-                          : timelineDrag.mode === 'end'
-                          ? `End: ${imgEl.endTime.toFixed(1)}s`
-                          : `${imgEl.startTime.toFixed(1)}s - ${imgEl.endTime.toFixed(1)}s (${(imgEl.endTime - imgEl.startTime).toFixed(1)}s)`}
+                      {/* Middle Draggable Track Body */}
+                      <div
+                        onMouseDown={(e) => handleTimelineDragStart(e, imgEl.id, 'image', 'move', imgEl.startTime, imgEl.endTime)}
+                        className="flex-1 h-full flex items-center justify-between px-2.5 cursor-grab active:cursor-grabbing overflow-hidden select-none"
+                      >
+                        <div className="flex items-center gap-1 truncate pointer-events-none">
+                          <ImageIcon className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{imgEl.label || imgEl.field}</span>
+                        </div>
+                        <span className="text-[9px] font-mono opacity-80 shrink-0 ml-1 pointer-events-none hidden sm:inline">
+                          {imgEl.startTime}-{imgEl.endTime}s
+                        </span>
                       </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+
+                      {/* Right Trim Handle */}
+                      <div
+                        onMouseDown={(e) => handleTimelineDragStart(e, imgEl.id, 'image', 'end', imgEl.startTime, imgEl.endTime)}
+                        className="absolute right-0 top-0 bottom-0 w-2.5 cursor-ew-resize hover:bg-purple-400/50 flex items-center justify-center rounded-r z-30 group/handle"
+                        title="Drag left/right to trim end time"
+                      >
+                        <div className="w-0.5 h-3 bg-purple-200/80 group-hover/handle:bg-white rounded-full pointer-events-none" />
+                      </div>
+
+                      {/* Live Timing Tooltip when dragging */}
+                      {isDraggingThis && (
+                        <div className="absolute -top-7 left-1/2 -translate-x-1/2 bg-black/95 text-purple-300 text-[10px] font-mono px-2 py-0.5 rounded shadow-xl border border-purple-500/50 pointer-events-none whitespace-nowrap z-50">
+                          {timelineDrag.mode === 'start'
+                            ? `Start: ${imgEl.startTime.toFixed(1)}s`
+                            : timelineDrag.mode === 'end'
+                            ? `End: ${imgEl.endTime.toFixed(1)}s`
+                            : `${imgEl.startTime.toFixed(1)}s - ${imgEl.endTime.toFixed(1)}s (${(imgEl.endTime - imgEl.startTime).toFixed(1)}s)`}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
 
           {/* Red Playhead Scrub Line */}
           <div
@@ -3633,6 +3780,119 @@ export default function VisualTimelineEditor({
           </div>
         </div>
       </div>
+
+      {/* Rename & Relocate Modal Inside Editor */}
+      {showMetaModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="w-full max-w-md bg-[#13131D] rounded-2xl border border-[#2B2B3E] shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#242436] flex items-center justify-between bg-[#161622]">
+              <div className="flex items-center gap-2.5">
+                <FolderInput className="w-4 h-4 text-amber-400" />
+                <h3 className="font-playfair text-base font-bold text-white">Rename & Relocate Template</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMetaModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Template Name / Title *</label>
+                <input
+                  type="text"
+                  value={metaTitle}
+                  onChange={(e) => setMetaTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-[#1A1A26] border border-[#2C2C40] focus:border-amber-500 text-xs text-white outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Relocate to Category *</label>
+                  <select
+                    value={metaCategory}
+                    onChange={(e) => setMetaCategory(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-[#1A1A26] border border-[#2C2C40] focus:border-amber-500 text-xs text-white outline-none"
+                  >
+                    {(categories && categories.length > 0
+                      ? categories.filter((c) => c !== 'All')
+                      : ['Wedding', 'English Invitation', 'Half Saree', 'Reception', 'Engagement', 'First Birthday', 'Birthday', 'Anniversary', 'Festivals', 'House Warming']
+                    ).map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Religion / Style</label>
+                  <select
+                    value={metaReligion}
+                    onChange={(e) => setMetaReligion(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-[#1A1A26] border border-[#2C2C40] focus:border-amber-500 text-xs text-white outline-none"
+                  >
+                    <option value="Hindu">Hindu</option>
+                    <option value="Muslim">Muslim</option>
+                    <option value="Christian">Christian</option>
+                    <option value="Secular">Secular</option>
+                    <option value="Modern">Modern</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Badge Text</label>
+                <input
+                  type="text"
+                  value={metaBadgeText}
+                  onChange={(e) => setMetaBadgeText(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-[#1A1A26] border border-[#2C2C40] text-xs text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Description</label>
+                <textarea
+                  value={metaDescription}
+                  onChange={(e) => setMetaDescription(e.target.value)}
+                  rows={2}
+                  className="w-full px-3 py-2 rounded-xl bg-[#1A1A26] border border-[#2C2C40] text-xs text-white outline-none resize-none"
+                />
+              </div>
+              <p className="text-[11px] text-amber-300/80">
+                All existing text layers, timings, animations, and photo slots will stay intact when relocated. Click &ldquo;Publish Template&rdquo; after applying to save to cloud.
+              </p>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#242436]">
+                <button
+                  type="button"
+                  onClick={() => setShowMetaModal(false)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!metaTitle.trim()) return;
+                    setTemplate((prev) => ({
+                      ...prev,
+                      title: metaTitle.trim(),
+                      category: metaCategory,
+                      religion: metaReligion,
+                      badgeText: metaBadgeText,
+                      description: metaDescription,
+                    }));
+                    setShowMetaModal(false);
+                    setSaveToast(`Updated to ${metaCategory} ("${metaTitle.trim()}") — click Publish Template to save.`);
+                    setTimeout(() => setSaveToast(null), 4000);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs"
+                >
+                  Apply Rename / Move
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Full Video Render Preview Modal */}
       {showRenderModal && (

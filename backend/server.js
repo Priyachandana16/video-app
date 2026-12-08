@@ -600,6 +600,31 @@ app.post('/api/auth/login', async (req, res) => {
       (u.phone && u.phone.toLowerCase() === loginKey)
     );
 
+    if (user && user.isBanned) {
+      return res.status(403).json({ error: 'Your account has been banned by the administrator.' });
+    }
+
+    // Check Supabase Auth ban status if user exists there
+    try {
+      if (supabaseDb && supabaseDb.supabase) {
+        const { data: listData } = await supabaseDb.supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+        const matched = (listData?.users || []).find(su => {
+          const m = su.user_metadata || {};
+          return (
+            (m.username && String(m.username).toLowerCase() === loginKey) ||
+            (m.phone && String(m.phone).toLowerCase() === loginKey) ||
+            (su.email && su.email.toLowerCase().startsWith(loginKey + '@'))
+          );
+        });
+        if (matched) {
+          const bannedUntil = matched.banned_until ? new Date(matched.banned_until).getTime() : 0;
+          if ((bannedUntil && bannedUntil > Date.now()) || matched.user_metadata?.is_banned === true) {
+            return res.status(403).json({ error: 'Your account has been banned by the administrator.' });
+          }
+        }
+      }
+    } catch (_) {}
+
     if (!user) {
       // Auto-register user seamlessly on first login so users are never blocked
       const salt = await bcrypt.genSalt(10);
@@ -1251,6 +1276,130 @@ app.post('/api/render', upload.fields([
   } catch (err) {
     console.error('Render endpoint error:', err);
     res.status(500).json({ error: 'Server error during render', message: err.message });
+  }
+});
+
+// ----------------------------------------------------
+// CUSTOMER MANAGEMENT, BAN/UNBAN & DOWNLOADS ROUTES
+// ----------------------------------------------------
+
+// GET /api/customers
+app.get('/api/customers', async (req, res) => {
+  try {
+    const db = loadDb();
+    let supaUsers = [];
+    let profilesMap = {};
+    let supaGens = [];
+
+    if (supabaseDb && supabaseDb.supabase) {
+      const { data: authData } = await supabaseDb.supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      supaUsers = authData?.users || [];
+      const { data: profRows } = await supabaseDb.supabase.from('profiles').select('*');
+      for (const p of profRows || []) profilesMap[p.id] = p;
+      const { data: genRows } = await supabaseDb.supabase
+        .from('invitation_generations')
+        .select('id, user_id, template_id, title, couple_names, status, output_video_url, thumbnail_url, user_data, created_at, completed_at')
+        .order('created_at', { ascending: false });
+      supaGens = genRows || [];
+    }
+
+    const now = Date.now();
+    const customers = supaUsers.map((u) => {
+      const meta = u.user_metadata || {};
+      const prof = profilesMap[u.id] || {};
+      const bannedUntil = u.banned_until ? new Date(u.banned_until).getTime() : 0;
+      const isBanned = Boolean((bannedUntil && bannedUntil > now) || meta.is_banned === true || prof.is_banned === true);
+      const userPhone = String(meta.phone || prof.phone || prof.phone_number || u.phone || '').trim();
+      const username = String(meta.username || prof.username || (u.email ? u.email.split('@')[0] : '')).trim();
+      const fullName = String(meta.full_name || prof.full_name || username || 'Customer').trim();
+
+      const gens = supaGens.filter((g) =>
+        (g.user_id && g.user_id === u.id) ||
+        (userPhone && (g.user_data?.contactPhone === userPhone || g.user_data?.phone === userPhone))
+      );
+
+      return {
+        id: u.id,
+        fullName,
+        username,
+        phone: userPhone,
+        email: u.email || prof.email || '',
+        isBanned,
+        downloadsCount: gens.length,
+        generations: gens,
+        createdAt: u.created_at,
+      };
+    });
+
+    res.json({
+      count: customers.length,
+      customers,
+      allGenerations: supaGens,
+      localUsersCount: (db.users || []).length,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/customers/:id/ban
+app.patch('/api/customers/:id/ban', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const isBanned = Boolean(req.body.isBanned);
+
+    if (supabaseDb && supabaseDb.supabase) {
+      const { data: uRes } = await supabaseDb.supabase.auth.admin.getUserById(id);
+      if (uRes?.user) {
+        const meta = uRes.user.user_metadata || {};
+        await supabaseDb.supabase.auth.admin.updateUserById(id, {
+          ban_duration: isBanned ? '876000h' : 'none',
+          user_metadata: { ...meta, is_banned: isBanned },
+        });
+      }
+      try {
+        await supabaseDb.supabase.from('profiles').update({ is_banned: isBanned }).eq('id', id);
+      } catch (_) {}
+    }
+
+    const db = loadDb();
+    const localIdx = (db.users || []).findIndex(u => u.id === id);
+    if (localIdx !== -1) {
+      db.users[localIdx].isBanned = isBanned;
+      saveDb(db);
+    }
+
+    res.json({ success: true, id, isBanned });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/creations/record - Records on-device or client video download/generation
+app.post('/api/creations/record', async (req, res) => {
+  try {
+    const { id, userId, templateId, title, coupleNames, videoUrl, thumbnailUrl, userData } = req.body;
+    const genId = id || `job_mobile_${Date.now()}`;
+    if (supabaseDb && supabaseDb.supabase && templateId) {
+      await supabaseDb.supabase.from('invitation_generations').upsert({
+        id: genId,
+        user_id: (userId && !String(userId).startsWith('usr_')) ? userId : null,
+        template_id: templateId,
+        title: title || coupleNames || 'Mobile Video Invitation',
+        couple_names: coupleNames || '',
+        status: 'completed',
+        progress: 1.0,
+        current_step: 'Video ready!',
+        user_data: userData || {},
+        output_video_url: videoUrl || '',
+        thumbnail_url: thumbnailUrl || '',
+        completed_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+      }, { onConflict: 'id' });
+    }
+    res.json({ success: true, id: genId });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

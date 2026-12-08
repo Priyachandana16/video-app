@@ -299,7 +299,12 @@ class ReviewDetailsScreen extends StatelessWidget {
               child: Column(
                 children: template.textElements.isNotEmpty
                     ? template.textElements.map((txtEl) {
-                        final val = data.getCustomText(txtEl.field, fallback: txtEl.defaultText);
+                        final byId = txtEl.id.isNotEmpty
+                            ? data.getCustomText(txtEl.id, fallback: '')
+                            : '';
+                        final val = byId.isNotEmpty
+                            ? byId
+                            : data.getCustomText(txtEl.field, fallback: txtEl.defaultText);
                         final isGold = txtEl.field.toLowerCase().contains('title') ||
                             txtEl.field.toLowerCase().contains('muhurtham');
                         return _buildSummaryRow(

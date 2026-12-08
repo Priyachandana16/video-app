@@ -6,8 +6,9 @@ import TemplateCard from '../components/TemplateCard';
 import CreateTemplateModal from '../components/CreateTemplateModal';
 import VisualTimelineEditor from '../components/VisualTimelineEditor';
 import AdminLogin from '../components/AdminLogin';
+import CustomersPanel from '../components/CustomersPanel';
 import { InvitationTemplate } from '../types/template';
-import { Film, Sparkles, Filter, RefreshCw, AlertCircle, Layers, CheckCircle } from 'lucide-react';
+import { Film, Sparkles, Filter, RefreshCw, AlertCircle, Layers, CheckCircle, FolderInput, X } from 'lucide-react';
 
 export default function AdminDashboardPage() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
@@ -47,8 +48,18 @@ export default function AdminDashboardPage() {
   const [editingTemplate, setEditingTemplate] = useState<InvitationTemplate | null>(null);
   const [activeTab, setActiveTab] = useState('templates');
 
+  // Rename & Relocate Modal State
+  const [relocatingTemplate, setRelocatingTemplate] = useState<InvitationTemplate | null>(null);
+  const [relocTitle, setRelocTitle] = useState('');
+  const [relocCategory, setRelocCategory] = useState('Wedding');
+  const [relocReligion, setRelocReligion] = useState('Hindu');
+  const [relocOrientation, setRelocOrientation] = useState<'16:9' | '9:16'>('16:9');
+  const [relocBadgeText, setRelocBadgeText] = useState('');
+  const [relocDescription, setRelocDescription] = useState('');
+  const [isRelocatingSaving, setIsRelocatingSaving] = useState(false);
+
   // Categories state with local persistence
-  const DEFAULT_CATEGORIES = ['All', 'Wedding', 'Reception', 'Half Saree', 'Engagement', 'First Birthday', 'Birthday', 'Anniversary', 'Festivals', 'House Warming'];
+  const DEFAULT_CATEGORIES = ['All', 'Wedding', 'English Invitation', 'Reception', 'Half Saree', 'Engagement', 'First Birthday', 'Birthday', 'Anniversary', 'Festivals', 'House Warming'];
   const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [isAddingCategory, setIsAddingCategory] = useState(false);
@@ -59,7 +70,16 @@ export default function AdminDashboardPage() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setCategories(parsed.includes('All') ? parsed : ['All', ...parsed]);
+          let merged = parsed.includes('All') ? [...parsed] : ['All', ...parsed];
+          if (!merged.includes('English Invitation')) {
+            const wedIdx = merged.indexOf('Wedding');
+            if (wedIdx >= 0) {
+              merged.splice(wedIdx + 1, 0, 'English Invitation');
+            } else {
+              merged.push('English Invitation');
+            }
+          }
+          setCategories(merged);
         }
       }
     } catch (_) {}
@@ -134,6 +154,61 @@ export default function AdminDashboardPage() {
     );
   };
 
+  const handleOpenRenameRelocate = (tmpl: InvitationTemplate) => {
+    setRelocatingTemplate(tmpl);
+    setRelocTitle(tmpl.title || '');
+    setRelocCategory(tmpl.category || 'Wedding');
+    setRelocReligion(tmpl.religion || 'Hindu');
+    setRelocOrientation(tmpl.orientation || '16:9');
+    setRelocBadgeText(tmpl.badgeText || '');
+    setRelocDescription(tmpl.description || '');
+  };
+
+  const handleSaveRenameRelocate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!relocatingTemplate || !relocTitle.trim()) return;
+    setIsRelocatingSaving(true);
+    try {
+      // Fetch full template first so textElements and imageElements are preserved safely
+      let fullBase: InvitationTemplate = relocatingTemplate;
+      try {
+        const fullRes = await fetch(`/api/templates/${relocatingTemplate.id}`);
+        if (fullRes.ok) {
+          const fullJson = await fullRes.json();
+          if (fullJson && fullJson.id) fullBase = fullJson;
+        }
+      } catch (_) {}
+
+      const updatedPayload: InvitationTemplate = {
+        ...fullBase,
+        title: relocTitle.trim(),
+        category: relocCategory,
+        religion: relocReligion,
+        orientation: relocOrientation,
+        badgeText: relocBadgeText,
+        description: relocDescription,
+        isPublished: true,
+      };
+
+      const res = await fetch(`/api/templates/${relocatingTemplate.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedPayload),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        handleTemplateSaved(updatedPayload);
+        setRelocatingTemplate(null);
+      } else {
+        alert(data.error || 'Failed to rename/relocate template');
+      }
+    } catch (err: any) {
+      alert(`Error: ${err.message}`);
+    } finally {
+      setIsRelocatingSaving(false);
+    }
+  };
+
   const handleEditTemplate = async (tmpl: InvitationTemplate) => {
     // Immediate safe fallback so editor opens instantly without throwing
     const safeTmpl: InvitationTemplate = {
@@ -187,6 +262,7 @@ export default function AdminDashboardPage() {
     return (
       <VisualTimelineEditor
         template={editingTemplate}
+        categories={categories}
         onBack={() => setEditingTemplate(null)}
         onSave={handleTemplateSaved}
       />
@@ -232,7 +308,9 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Templates Catalog */}
+        {activeTab === 'customers' ? (
+          <CustomersPanel />
+        ) : (
         <div className="space-y-6">
             {/* Filter Bar */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl bg-[#13131D] border border-[#232334]">
@@ -363,12 +441,131 @@ export default function AdminDashboardPage() {
                     template={template}
                     onSelect={(tmpl) => handleEditTemplate(tmpl)}
                     onDelete={handleDeleteTemplate}
+                    onRenameRelocate={handleOpenRenameRelocate}
                   />
                 ))}
               </div>
             )}
           </div>
+        )}
       </main>
+
+      {/* Rename & Relocate Template Modal */}
+      {relocatingTemplate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="w-full max-w-md bg-[#13131D] rounded-2xl border border-[#2B2B3E] shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#242436] flex items-center justify-between bg-[#161622]">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-500/15 border border-amber-500/30">
+                  <FolderInput className="w-4 h-4 text-amber-400" />
+                </div>
+                <div>
+                  <h3 className="font-playfair text-base font-bold text-white">Rename & Relocate Template</h3>
+                  <p className="text-[11px] text-slate-400">Move to another occasion without losing timeline work</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRelocatingTemplate(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveRenameRelocate} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Template Name / Title *</label>
+                <input
+                  type="text"
+                  value={relocTitle}
+                  onChange={(e) => setRelocTitle(e.target.value)}
+                  required
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#1A1A26] border border-[#2C2C40] focus:border-amber-500 text-xs text-white outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Move to Category *</label>
+                  <select
+                    value={relocCategory}
+                    onChange={(e) => setRelocCategory(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#1A1A26] border border-[#2C2C40] focus:border-amber-500 text-xs text-white outline-none"
+                  >
+                    {categories.filter((c) => c !== 'All').map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Religion / Style</label>
+                  <select
+                    value={relocReligion}
+                    onChange={(e) => setRelocReligion(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#1A1A26] border border-[#2C2C40] focus:border-amber-500 text-xs text-white outline-none"
+                  >
+                    <option value="Hindu">Hindu</option>
+                    <option value="Muslim">Muslim</option>
+                    <option value="Christian">Christian</option>
+                    <option value="Secular">Secular</option>
+                    <option value="Modern">Modern</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Orientation</label>
+                  <select
+                    value={relocOrientation}
+                    onChange={(e) => setRelocOrientation(e.target.value as '16:9' | '9:16')}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#1A1A26] border border-[#2C2C40] focus:border-amber-500 text-xs text-white outline-none"
+                  >
+                    <option value="16:9">16:9 Horizontal</option>
+                    <option value="9:16">9:16 Vertical</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Badge Text</label>
+                  <input
+                    type="text"
+                    value={relocBadgeText}
+                    onChange={(e) => setRelocBadgeText(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#1A1A26] border border-[#2C2C40] text-xs text-white outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Description</label>
+                <textarea
+                  value={relocDescription}
+                  onChange={(e) => setRelocDescription(e.target.value)}
+                  rows={2}
+                  className="w-full px-3 py-2 rounded-xl bg-[#1A1A26] border border-[#2C2C40] text-xs text-white outline-none resize-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#242436]">
+                <button
+                  type="button"
+                  onClick={() => setRelocatingTemplate(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isRelocatingSaving}
+                  className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs disabled:opacity-50"
+                >
+                  {isRelocatingSaving ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Create Template Modal */}
       <CreateTemplateModal

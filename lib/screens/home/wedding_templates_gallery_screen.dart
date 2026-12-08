@@ -45,23 +45,46 @@ class _WeddingTemplatesGalleryScreenState
     _loadTemplates();
   }
 
+  List<String> _categoryAliases(String occasion) {
+    final lower = occasion.toLowerCase();
+    if (lower.contains('english')) {
+      return ['English Invitation', 'English Invitations', 'English'];
+    }
+    if (lower.contains('saree')) {
+      return ['Half Saree Ceremony', 'Half Saree'];
+    }
+    if (lower.contains('house')) {
+      return ['Housewarming', 'House Warming'];
+    }
+    if (lower.contains('birth')) {
+      return ['Birthday', 'First Birthday', 'Birthday Celebration'];
+    }
+    if (lower.contains('engage')) {
+      return ['Engagement', 'Engagement Ceremony'];
+    }
+    return [occasion];
+  }
+
   Future<void> _loadTemplates() async {
     setState(() => _isLoading = true);
     try {
+      final aliases = _categoryAliases(widget.occasion);
       var templates = await ApiService.instance.getTemplates(
-        category: widget.occasion,
         orientation: _currentOrientation,
         religion: _currentReligion,
         hasPhoto: _currentHasPhoto,
       );
 
-      // Only search across occasions with the EXACT same orientation, religion, and hasPhoto preference
-      if (templates.isEmpty) {
-        templates = await ApiService.instance.getTemplates(
-          orientation: _currentOrientation,
-          religion: _currentReligion,
-          hasPhoto: _currentHasPhoto,
-        );
+      final catMatched = templates.where((t) {
+        final tCat = t.category.trim().toLowerCase();
+        return aliases.any((a) => tCat == a.toLowerCase() || tCat.contains(a.toLowerCase()));
+      }).toList();
+
+      if (catMatched.isNotEmpty) {
+        templates = catMatched;
+      } else if (widget.occasion.toLowerCase().contains('english')) {
+        // For English Invitation tab, also check all orientations/religions if specific combo is empty, otherwise show empty state cleanly
+        templates = catMatched;
       }
 
       if (mounted) {

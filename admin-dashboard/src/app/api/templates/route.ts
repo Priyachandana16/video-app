@@ -92,6 +92,7 @@ export async function GET(request: Request) {
 
 function getOccasionId(category?: string): string {
   const cat = (category || '').toLowerCase();
+  if (cat.includes('english')) return 'english_invitation';
   if (cat.includes('saree') || cat.includes('voni')) return 'half_saree';
   if (cat.includes('birth')) return 'birthday';
   if (cat.includes('house') || cat.includes('gruha')) return 'housewarming';
@@ -124,8 +125,8 @@ export async function POST(request: Request) {
       canvas_width: canvasWidth,
       canvas_height: canvasHeight,
       duration_seconds: durationSeconds,
-      has_photo: imageElements.length > 0,
-      photo_slots_count: imageElements.length,
+      has_photo: body.hasPhoto !== undefined ? Boolean(body.hasPhoto) : imageElements.length > 0,
+      photo_slots_count: body.photoSlotsCount !== undefined ? Number(body.photoSlotsCount) : imageElements.length,
       master_video_url: body.masterVideoPath || body.videoUrl || 'assets/templates/template_01_green_screen.mp4',
       thumbnail_url: body.thumbnailUrl || 'assets/templates/thumb_01_green.jpg',
       is_published: body.isPublished !== undefined ? body.isPublished : true,

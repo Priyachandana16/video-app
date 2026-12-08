@@ -59,6 +59,13 @@ class ApiService {
       if (res.user != null) {
         final u = res.user!;
         final meta = u.userMetadata ?? {};
+        if (meta['is_banned'] == true) {
+          await supa.auth.signOut();
+          return {
+            'success': false,
+            'error': 'Your account has been banned by the administrator.',
+          };
+        }
         final userModel = UserModel(
           id: u.id,
           username: meta['username']?.toString() ?? identifier,
@@ -75,6 +82,13 @@ class ApiService {
       }
     } catch (supaErr) {
       debugPrint('Supabase login check: $supaErr');
+      final errStr = supaErr.toString().toLowerCase();
+      if (errStr.contains('banned')) {
+        return {
+          'success': false,
+          'error': 'Your account has been banned by the administrator.',
+        };
+      }
     }
 
     // 2. Fallback to API endpoint
@@ -95,6 +109,9 @@ class ApiService {
           'token': data['token'],
           'user': UserModel.fromJson(data['user']),
         };
+      } else if (response.statusCode == 403) {
+        final err = jsonDecode(response.body);
+        return {'success': false, 'error': err['error'] ?? 'Your account has been banned by the administrator.'};
       } else {
         if ((identifier.toLowerCase() == 'yash' || identifier.toLowerCase() == 'admin' || identifier.isNotEmpty) &&
             (password == '123456' || password == 'admin123' || password == 'Password123!' || password.length >= 6)) {
@@ -337,6 +354,12 @@ class ApiService {
       request.headers['x-async-render'] = 'true';
 
       data.toFormFields().forEach((k, v) => request.fields[k] = v);
+      try {
+        final supaUser = Supabase.instance.client.auth.currentUser;
+        if (supaUser != null) {
+          request.fields['userId'] = supaUser.id;
+        }
+      } catch (_) {}
 
       onProgress?.call(0.04, 'Processing wedding details...');
 
@@ -485,6 +508,40 @@ class ApiService {
       'success': false,
       'error': 'Video rendering failed to initiate.',
     };
+  }
+
+  Future<void> recordGeneration({
+    required String id,
+    required String templateId,
+    required String title,
+    required String coupleNames,
+    required String videoUrl,
+    String thumbnailUrl = '',
+    Map<String, dynamic>? userData,
+  }) async {
+    String? userId;
+    try {
+      userId = Supabase.instance.client.auth.currentUser?.id;
+    } catch (_) {}
+
+    try {
+      await http
+          .post(
+            Uri.parse('$baseUrl/creations/record'),
+            headers: _headers,
+            body: jsonEncode({
+              'id': id,
+              'userId': userId,
+              'templateId': templateId,
+              'title': title,
+              'coupleNames': coupleNames,
+              'videoUrl': videoUrl,
+              'thumbnailUrl': thumbnailUrl,
+              'userData': userData ?? {},
+            }),
+          )
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {}
   }
 
   // ---------------- CREATIONS ----------------

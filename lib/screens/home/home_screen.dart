@@ -20,6 +20,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final String _selectedOccasion = 'Wedding';
+  int _selectedLanguageTab = 0; // 0 = All / Telugu, 1 = English Invitation
 
   final List<Map<String, dynamic>> _occasions = [
     {
@@ -482,7 +483,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // Browse by occasion Title
+            // Browse by occasion Title + Telugu / English Invitation Tab Switcher
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 4),
@@ -505,6 +506,97 @@ class _HomeScreenState extends State<HomeScreen> {
                         fontSize: 12,
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF15151E),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.primaryGold.withValues(alpha: 0.28),
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () => setState(() => _selectedLanguageTab = 0),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(vertical: 9),
+                                decoration: BoxDecoration(
+                                  gradient: _selectedLanguageTab == 0
+                                      ? const LinearGradient(
+                                          colors: [Color(0xFFE8C169), Color(0xFFC79224)],
+                                        )
+                                      : null,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.temple_hindu_rounded,
+                                      size: 15,
+                                      color: _selectedLanguageTab == 0 ? Colors.black : Colors.white70,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'All Occasions',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: _selectedLanguageTab == 0 ? Colors.black : Colors.white70,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () {
+                                setState(() => _selectedLanguageTab = 1);
+                                _navigateToOccasionPreferences('English Invitation');
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(vertical: 9),
+                                decoration: BoxDecoration(
+                                  gradient: _selectedLanguageTab == 1
+                                      ? const LinearGradient(
+                                          colors: [Color(0xFFE8C169), Color(0xFFC79224)],
+                                        )
+                                      : null,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.translate_rounded,
+                                      size: 15,
+                                      color: _selectedLanguageTab == 1 ? Colors.black : AppColors.primaryGold,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'English Invitation',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: _selectedLanguageTab == 1 ? Colors.black : AppColors.champagne,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -523,6 +615,89 @@ class _HomeScreenState extends State<HomeScreen> {
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => _buildOccasionGridCard(_occasions[index]),
                   childCount: _occasions.length,
+                ),
+              ),
+            ),
+
+            // Featured English Invitation Card (Applies Horizontal/Vertical, Hindu/Muslim/Christian, With/Without Photos)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
+                child: GestureDetector(
+                  onTap: () => _navigateToOccasionPreferences('English Invitation'),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF142A36), Color(0xFF1A142D)],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: const Color(0xFF2DD4BF).withValues(alpha: 0.55),
+                        width: 1.4,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF2DD4BF).withValues(alpha: 0.16),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2DD4BF).withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: const Color(0xFF2DD4BF).withValues(alpha: 0.4),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.translate_rounded,
+                            color: Color(0xFF5EEAD4),
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'English Invitation',
+                                style: GoogleFonts.playfairDisplay(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Horizontal & Vertical • Hindu, Muslim, Christian & More',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: Colors.white70,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          color: Color(0xFF5EEAD4),
+                          size: 16,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),

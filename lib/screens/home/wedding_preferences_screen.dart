@@ -38,6 +38,8 @@ class _WeddingPreferencesScreenState extends State<WeddingPreferencesScreen> {
         return 'Half Saree Ceremony';
       case 'Wedding':
         return 'Wedding Invitation';
+      case 'English Invitation':
+        return 'English Invitation';
       case 'Birthday':
         return 'Birthday Invitation';
       case 'Housewarming':
@@ -57,6 +59,8 @@ class _WeddingPreferencesScreenState extends State<WeddingPreferencesScreen> {
         return 'Create your royal Half Saree video';
       case 'Wedding':
         return 'Create your royal wedding video';
+      case 'English Invitation':
+        return 'Create your classic English invitation video';
       case 'Birthday':
         return 'Create your joyful birthday video';
       case 'Housewarming':

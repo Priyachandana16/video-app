@@ -500,7 +500,11 @@ class OnDeviceRenderService {
       for (int i = 0; i < activeTemplate.textElements.length; i++) {
         final txtEl = activeTemplate.textElements[i];
         final fieldKey = txtEl.field;
-        String textVal = userFields[fieldKey] ?? txtEl.defaultText;
+        final idKey = txtEl.id;
+        String? rawVal = (idKey.isNotEmpty && (userFields[idKey] ?? '').isNotEmpty)
+            ? userFields[idKey]
+            : (fieldKey.isNotEmpty ? userFields[fieldKey] : null);
+        String textVal = (rawVal != null && rawVal.isNotEmpty) ? rawVal : txtEl.defaultText;
         if (textVal.isEmpty && fieldKey == 'coupleNames') {
           textVal = data.coupleTitle;
         }
@@ -514,7 +518,7 @@ class OnDeviceRenderService {
 
         final cx = (txtEl.x * scaleFactor).round();
         final cy = (txtEl.y * scaleFactor).round();
-        final fontSize = (txtEl.fontSize * scaleFactor).round().clamp(14, 80).toDouble();
+        final fontSize = (txtEl.fontSize * scaleFactor).round().clamp(6, 500).toDouble();
 
         Color fontColor = const Color(0xFFFFD700);
         if (txtEl.fontColor.isNotEmpty) {

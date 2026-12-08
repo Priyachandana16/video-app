@@ -2,15 +2,16 @@
 
 import React from 'react';
 import { InvitationTemplate } from '../types/template';
-import { Play, Sliders, Image as ImageIcon, Type, Clock, Trash2, Sparkles } from 'lucide-react';
+import { Play, Sliders, Image as ImageIcon, Type, Clock, Trash2, Sparkles, FolderInput } from 'lucide-react';
 
 interface TemplateCardProps {
   template: InvitationTemplate;
   onSelect: (template: InvitationTemplate) => void;
   onDelete?: (id: string) => void;
+  onRenameRelocate?: (template: InvitationTemplate) => void;
 }
 
-export default function TemplateCard({ template, onSelect, onDelete }: TemplateCardProps) {
+export default function TemplateCard({ template, onSelect, onDelete, onRenameRelocate }: TemplateCardProps) {
   const photoCount = template.imageElements ? template.imageElements.length : (template.photoSlotsCount || 0);
   const textCount = template.textElements ? template.textElements.length : 0;
 
@@ -98,7 +99,20 @@ export default function TemplateCard({ template, onSelect, onDelete }: TemplateC
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            {onRenameRelocate && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRenameRelocate(template);
+                }}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors"
+                title="Rename or Relocate Template Category"
+              >
+                <FolderInput className="w-3.5 h-3.5" />
+              </button>
+            )}
+
             {onDelete && (
               <button
                 onClick={(e) => {

@@ -65,6 +65,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
 
 function getOccasionId(category?: string): string {
   const cat = (category || '').toLowerCase();
+  if (cat.includes('english')) return 'english_invitation';
   if (cat.includes('saree') || cat.includes('voni')) return 'half_saree';
   if (cat.includes('birth')) return 'birthday';
   if (cat.includes('house') || cat.includes('gruha')) return 'housewarming';
@@ -90,7 +91,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 
     const nextVersion = (current.current_version || 1) + 1;
     const resolvedCategory = body.category || current.category;
-    const resolvedOccasion = body.occasion_id || body.occasionId || current.occasion_id || getOccasionId(resolvedCategory);
+    const categoryChanged = body.category && body.category !== current.category;
+    const resolvedOccasion = body.occasion_id || body.occasionId || (categoryChanged ? getOccasionId(resolvedCategory) : (current.occasion_id || getOccasionId(resolvedCategory)));
 
     const updateFields: any = {
       occasion_id: resolvedOccasion,
