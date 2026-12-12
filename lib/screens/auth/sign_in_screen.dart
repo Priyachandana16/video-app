@@ -74,11 +74,12 @@ class _SignInScreenState extends State<SignInScreen> {
                   // Official Logo Branding
                   Center(
                     child: Container(
-                      height: 120,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      height: 175,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Image.asset(
                         'assets/official_logo.png',
                         fit: BoxFit.contain,
+                        filterQuality: FilterQuality.high,
                       ),
                     ),
                   ),

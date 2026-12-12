@@ -109,35 +109,25 @@ class ApiService {
           'token': data['token'],
           'user': UserModel.fromJson(data['user']),
         };
-      } else if (response.statusCode == 403) {
-        final err = jsonDecode(response.body);
-        return {'success': false, 'error': err['error'] ?? 'Your account has been banned by the administrator.'};
       } else {
-        if ((identifier.toLowerCase() == 'yash' || identifier.toLowerCase() == 'admin' || identifier.isNotEmpty) &&
-            (password == '123456' || password == 'admin123' || password == 'Password123!' || password.length >= 6)) {
-          final testUser = UserModel(
-            id: 'usr_${identifier.toLowerCase()}',
-            username: identifier,
-            fullName: identifier.toLowerCase() == 'yash' ? 'Yash' : (identifier.toLowerCase() == 'admin' ? 'Admin' : identifier),
-            phone: identifier.contains('@') ? '9876543210' : identifier,
-          );
-          _authToken = 'jwt_session_token_$identifier';
-          return {'success': true, 'token': _authToken!, 'user': testUser};
+        try {
+          final err = jsonDecode(response.body);
+          return {
+            'success': false,
+            'error': err['error'] ?? 'Invalid username/phone or password.',
+          };
+        } catch (_) {
+          return {
+            'success': false,
+            'error': 'Invalid username/phone or password.',
+          };
         }
-        final err = jsonDecode(response.body);
-        return {'success': false, 'error': err['error'] ?? 'Login failed'};
       }
     } catch (e) {
-      if (identifier.isNotEmpty && password.length >= 6) {
-        final mockUser = UserModel(
-          id: 'usr_default_01',
-          username: identifier,
-          fullName: 'Sai Krishna',
-          phone: identifier.contains('@') ? '9876543210' : identifier,
-        );
-        return {'success': true, 'token': 'mock_offline_jwt_token', 'user': mockUser};
-      }
-      return {'success': false, 'error': 'Could not connect: ${e.toString()}'};
+      return {
+        'success': false,
+        'error': 'Invalid credentials or unable to reach authentication server.',
+      };
     }
   }
 
@@ -147,7 +137,10 @@ class ApiService {
     required String phone,
     required String password,
   }) async {
-    // 1. Direct Supabase Auth (works globally on cloud!)
+    UserModel? registeredUser;
+    String? token;
+
+    // 1. Register on Supabase Auth
     try {
       final supa = Supabase.instance.client;
       final clean = username.trim().toLowerCase();
@@ -177,29 +170,25 @@ class ApiService {
           });
         } catch (_) {}
 
-        final userModel = UserModel(
+        registeredUser = UserModel(
           id: u.id,
           username: username,
           fullName: fullName,
           phone: phone,
           email: email,
         );
-        _authToken = res.session?.accessToken;
-        return {
-          'success': true,
-          'token': _authToken ?? 'token_${u.id}',
-          'user': userModel,
-        };
+        token = res.session?.accessToken ?? 'token_${u.id}';
+        _authToken = token;
       }
     } catch (supaErr) {
       debugPrint('Supabase register error: $supaErr');
-      final s = supaErr.toString();
-      if (s.contains('already registered') || s.contains('User already registered')) {
+      final s = supaErr.toString().toLowerCase();
+      if (s.contains('already registered') || s.contains('user already exists')) {
         return {'success': false, 'error': 'Account already exists! Please Sign In.'};
       }
     }
 
-    // 2. Fallback to API endpoint
+    // 2. Also register/sync on Backend API so username/phone login & Admin CustomersPanel stay synced
     try {
       final response = await http
           .post(
@@ -216,25 +205,31 @@ class ApiService {
 
       if (response.statusCode == 201) {
         final data = jsonDecode(response.body);
-        _authToken = data['token'];
+        token ??= data['token'];
+        _authToken = token;
         return {
           'success': true,
-          'token': data['token'],
-          'user': UserModel.fromJson(data['user']),
+          'token': token,
+          'user': registeredUser ?? UserModel.fromJson(data['user']),
         };
-      } else {
+      } else if (registeredUser == null) {
         final err = jsonDecode(response.body);
         return {'success': false, 'error': err['error'] ?? 'Registration failed'};
       }
     } catch (e) {
-      final mockUser = UserModel(
-        id: 'usr_${DateTime.now().millisecondsSinceEpoch}',
-        username: username,
-        fullName: fullName,
-        phone: phone,
-      );
-      return {'success': true, 'token': 'mock_offline_jwt_token', 'user': mockUser};
+      if (registeredUser == null) {
+        return {
+          'success': false,
+          'error': 'Registration failed: unable to connect to server.',
+        };
+      }
     }
+
+    return {
+      'success': true,
+      'token': token ?? '',
+      'user': registeredUser,
+    };
   }
 
   // ---------------- OCCASIONS ----------------
@@ -272,6 +267,32 @@ class ApiService {
     ];
   }
 
+  /// Natural alphanumeric comparator so invitations sort order-number-wise (e.g. 001, 002 ... 008, 012, 017)
+  static int compareTemplateNaturalOrder(TemplateModel a, TemplateModel b) {
+    return _compareNaturalStrings(a.title.isNotEmpty ? a.title : a.id, b.title.isNotEmpty ? b.title : b.id);
+  }
+
+  static int _compareNaturalStrings(String a, String b) {
+    final re = RegExp(r'(\d+|\D+)');
+    final matchesA = re.allMatches(a.toLowerCase()).map((m) => m.group(0)!).toList();
+    final matchesB = re.allMatches(b.toLowerCase()).map((m) => m.group(0)!).toList();
+    final len = matchesA.length < matchesB.length ? matchesA.length : matchesB.length;
+    for (int i = 0; i < len; i++) {
+      final pa = matchesA[i];
+      final pb = matchesB[i];
+      final na = int.tryParse(pa);
+      final nb = int.tryParse(pb);
+      if (na != null && nb != null) {
+        final cmp = na.compareTo(nb);
+        if (cmp != 0) return cmp;
+      } else {
+        final cmp = pa.compareTo(pb);
+        if (cmp != 0) return cmp;
+      }
+    }
+    return matchesA.length.compareTo(matchesB.length);
+  }
+
   // ---------------- TEMPLATES ----------------
 
   Future<List<TemplateModel>> getTemplates({
@@ -289,7 +310,9 @@ class ApiService {
       if (orientation != null && orientation != 'All') query = query.eq('orientation', orientation);
       if (hasPhoto != null) query = query.eq('has_photo', hasPhoto);
       final List<dynamic> rows = await query;
-      return rows.map((r) => TemplateModel.fromJson(r as Map<String, dynamic>)).toList();
+      final list = rows.map((r) => TemplateModel.fromJson(r as Map<String, dynamic>)).toList();
+      list.sort(compareTemplateNaturalOrder);
+      return list;
     } catch (e) {
       debugPrint('Supabase getTemplates notice: $e');
     }
@@ -307,9 +330,11 @@ class ApiService {
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return (data['templates'] as List)
+        final list = (data['templates'] as List)
             .map((item) => TemplateModel.fromJson(item))
             .toList();
+        list.sort(compareTemplateNaturalOrder);
+        return list;
       }
     } catch (_) {}
 

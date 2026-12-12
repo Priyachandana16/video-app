@@ -9,7 +9,6 @@ import '../../services/api_service.dart';
 import '../../providers/personalization_provider.dart';
 import '../../providers/template_provider.dart';
 import '../../widgets/custom_text_field.dart';
-import '../rendering/video_processing_screen.dart';
 import 'review_details_screen.dart';
 
 class PersonalizationFormScreen extends StatefulWidget {
@@ -43,7 +42,6 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
   // Dynamic text element controllers mapped from Admin Panel text layers
   final Map<String, TextEditingController> _dynamicControllers = {};
 
-  bool _isGenerating = false;
   TemplateModel? _fullTemplate;
 
   bool get _isWithPhotos {
@@ -357,9 +355,7 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
     }
   }
 
-  void _handleGenerateVideo() {
-    if (_isGenerating) return;
-
+  void _handleReviewDetails() {
     if (!(_formKey.currentState?.validate() ?? false)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -373,55 +369,35 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
     final tmpl = _getActiveTemplate();
     final p = context.read<PersonalizationProvider>();
 
-    // Validate photos ONLY if user selected With Photos AND template requires them
     if (_isWithPhotos && tmpl.hasPhoto) {
       final hasWoman = p.data.womanPhotoBytes != null ||
           (p.data.womanPhotoPath != null && p.data.womanPhotoPath!.isNotEmpty);
       final hasMan = p.data.manPhotoBytes != null ||
           (p.data.manPhotoPath != null && p.data.manPhotoPath!.isNotEmpty);
-      final hasSlotPhoto = p.data.slotPhotoPaths.isNotEmpty ||
-          p.data.slotPhotoBytes.isNotEmpty;
+      final hasSlotPhoto =
+          p.data.slotPhotoPaths.isNotEmpty || p.data.slotPhotoBytes.isNotEmpty;
 
       if (!hasWoman && !hasMan && !hasSlotPhoto) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             backgroundColor: Color(0xFFC2410C),
             content: Text(
-              'Please upload at least one photo for this template, or continue with default placeholders.',
+              'Please upload at least one photo for this invitation, or continue with default placeholders.',
             ),
           ),
         );
       }
     }
 
-    setState(() => _isGenerating = true);
     _saveFormState();
-
-    // Navigate to VideoProcessingScreen with active template
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => VideoProcessingScreen(template: tmpl),
-      ),
-    ).then((_) {
-      if (mounted) {
-        setState(() => _isGenerating = false);
-      }
-    });
-  }
-
-  void _handleReviewDetails() {
-    if (_formKey.currentState?.validate() ?? false) {
-      _saveFormState();
-      final tmpl = _getActiveTemplate();
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => ReviewDetailsScreen(
-            template: tmpl,
-            hasPhoto: _isWithPhotos,
-          ),
+        builder: (_) => ReviewDetailsScreen(
+          template: tmpl,
+          hasPhoto: _isWithPhotos,
         ),
-      );
-    }
+      ),
+    );
   }
 
   ImageProvider _resolveImage(String url) {
@@ -1169,20 +1145,26 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
     required double scale,
     required double offsetX,
     required double offsetY,
+    double size = 250,
   }) {
+    final double rectW = size;
+    final double rectH = size * 1.06;
+    final double ovalW = size * 0.85;
+    final double ovalH = size * 1.12;
+
     Widget imageContent;
     if (hasPhoto && bytes != null) {
-      imageContent = Image.memory(bytes, fit: BoxFit.cover, width: 130, height: 130);
+      imageContent = Image.memory(bytes, fit: BoxFit.cover, width: rectW, height: rectH);
     } else if (hasPhoto && localPath != null && localPath.isNotEmpty) {
       imageContent = kIsWeb
-          ? Image.network(localPath, fit: BoxFit.cover, width: 130, height: 130)
-          : Image.file(File(localPath), fit: BoxFit.cover, width: 130, height: 130);
+          ? Image.network(localPath, fit: BoxFit.cover, width: rectW, height: rectH)
+          : Image.file(File(localPath), fit: BoxFit.cover, width: rectW, height: rectH);
     } else {
       imageContent = Container(
-        width: 130,
-        height: 130,
+        width: rectW,
+        height: rectH,
         color: AppColors.surfaceHigh,
-        child: const Icon(Icons.person_rounded, size: 54, color: AppColors.primaryGold),
+        child: Icon(Icons.person_rounded, size: size * 0.42, color: AppColors.primaryGold),
       );
     }
 
@@ -1196,60 +1178,65 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
 
     if (shape == 'circle') {
       return ClipOval(
-        child: SizedBox(width: 130, height: 130, child: transformed),
+        child: SizedBox(width: size, height: size, child: transformed),
       );
     } else if (shape == 'oval') {
       return ClipOval(
-        child: SizedBox(width: 110, height: 145, child: transformed),
+        child: SizedBox(width: ovalW, height: ovalH, child: transformed),
       );
     } else if (shape == 'rounded') {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: SizedBox(width: 125, height: 135, child: transformed),
+        borderRadius: BorderRadius.circular(28),
+        child: SizedBox(width: rectW, height: rectH, child: transformed),
       );
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: SizedBox(width: 125, height: 135, child: transformed),
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(width: rectW, height: rectH, child: transformed),
     );
   }
 
-  Widget _buildShapeBorderOverlay(String shape) {
+  Widget _buildShapeBorderOverlay(String shape, {double size = 250}) {
+    final double rectW = size + 4;
+    final double rectH = (size * 1.06) + 4;
+    final double ovalW = (size * 0.85) + 4;
+    final double ovalH = (size * 1.12) + 4;
+
     if (shape == 'circle') {
       return Container(
-        width: 134,
-        height: 134,
+        width: size + 4,
+        height: size + 4,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: AppColors.primaryGold, width: 2.2),
+          border: Border.all(color: AppColors.primaryGold, width: 2.5),
         ),
       );
     } else if (shape == 'oval') {
       return Container(
-        width: 114,
-        height: 149,
+        width: ovalW,
+        height: ovalH,
         decoration: BoxDecoration(
           shape: BoxShape.rectangle,
-          borderRadius: const BorderRadius.all(Radius.elliptical(57, 74)),
-          border: Border.all(color: AppColors.primaryGold, width: 2.2),
+          borderRadius: BorderRadius.all(Radius.elliptical(ovalW / 2, ovalH / 2)),
+          border: Border.all(color: AppColors.primaryGold, width: 2.5),
         ),
       );
     } else if (shape == 'rounded') {
       return Container(
-        width: 129,
-        height: 139,
+        width: rectW,
+        height: rectH,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: AppColors.primaryGold, width: 2),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: AppColors.primaryGold, width: 2.4),
         ),
       );
     }
     return Container(
-      width: 129,
-      height: 139,
+      width: rectW,
+      height: rectH,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppColors.primaryGold, width: 2),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.primaryGold, width: 2.4),
       ),
     );
   }
@@ -1453,64 +1440,112 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
                     ),
                     const SizedBox(height: 14),
 
-                    // Interactive Framing Preview Box
-                    Container(
-                      height: 180,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0A0A0F),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.goldBorder, width: 1.2),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Container(
-                            decoration: const BoxDecoration(
-                              gradient: RadialGradient(
-                                colors: [
-                                  Color(0xFF1F1D2B),
-                                  Color(0xFF0F0E17),
-                                ],
-                              ),
-                            ),
-                          ),
-                          // Masked photo preview based on selected shape
-                          Center(
-                            child: _buildClippedPhotoPreview(
-                              bytes: currentBytes,
-                              localPath: currentPath,
-                              hasPhoto: hasPhoto,
-                              shape: tempShape,
-                              scale: tempScale,
-                              offsetX: tempOffsetX,
-                              offsetY: tempOffsetY,
-                            ),
-                          ),
-                          // Shape Overlay outline border
-                          IgnorePointer(
-                            child: _buildShapeBorderOverlay(tempShape),
-                          ),
-                          // Helper pill at bottom
-                          Positioned(
-                            bottom: 8,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Colors.black87,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                'Slot: ${currentSlot.toUpperCase()} • Shape: ${tempShape.toUpperCase()} • Zoom: ${(tempScale * 100).toInt()}%',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: AppColors.champagne,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
+                    // Large Interactive Framing & Drag-to-Crop Canvas (Matches Pages 14 & 15)
+                    GestureDetector(
+                      onPanUpdate: (details) {
+                        setModalState(() {
+                          tempOffsetX = (tempOffsetX + details.delta.dx).clamp(-100.0, 100.0);
+                          tempOffsetY = (tempOffsetY + details.delta.dy).clamp(-100.0, 100.0);
+                        });
+                      },
+                      child: Container(
+                        height: 310,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0A0A0F),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: AppColors.goldBorder, width: 1.5),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              decoration: const BoxDecoration(
+                                gradient: RadialGradient(
+                                  colors: [
+                                    Color(0xFF1F1D2B),
+                                    Color(0xFF0F0E17),
+                                  ],
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                            // Large Masked photo preview based on selected shape
+                            Center(
+                              child: _buildClippedPhotoPreview(
+                                bytes: currentBytes,
+                                localPath: currentPath,
+                                hasPhoto: hasPhoto,
+                                shape: tempShape,
+                                scale: tempScale,
+                                offsetX: tempOffsetX,
+                                offsetY: tempOffsetY,
+                                size: 235,
+                              ),
+                            ),
+                            // Shape Overlay outline border
+                            IgnorePointer(
+                              child: _buildShapeBorderOverlay(tempShape, size: 235),
+                            ),
+                            // Replace photo action + Zoom quick buttons at top-right
+                            Positioned(
+                              top: 10,
+                              right: 10,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  GestureDetector(
+                                    onTap: () async {
+                                      await provider.pickSlotPhoto(currentSlot);
+                                      setModalState(() {});
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(alpha: 0.78),
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(color: AppColors.primaryGold.withValues(alpha: 0.6)),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.photo_camera_back_rounded, size: 13, color: AppColors.primaryGold),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            'Replace',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              color: Colors.white,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // Helper pill at bottom
+                            Positioned(
+                              bottom: 10,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: Colors.black87,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  'Drag photo to reposition • ${tempShape.toUpperCase()} • ${(tempScale * 100).toInt()}%',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: AppColors.champagne,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
 
@@ -1902,7 +1937,7 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
             ),
           ),
 
-          // 4. Sticky Bottom Action Bar with "Generate Video"
+          // 4. Sticky Bottom Action Bar with "Preview" (Opens Review Details screen per Page 9 & 10)
           Positioned(
             bottom: 0,
             left: 0,
@@ -1925,65 +1960,42 @@ class _PersonalizationFormScreenState extends State<PersonalizationFormScreen> {
                     width: double.infinity,
                     height: 52,
                     child: ElevatedButton(
-                      onPressed: _isGenerating ? null : _handleGenerateVideo,
+                      onPressed: _handleReviewDetails,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primaryGold,
                         disabledBackgroundColor: const Color(0xFF1E1E26),
                         foregroundColor: Colors.black,
                         disabledForegroundColor: const Color(0xFF64748B),
-                        elevation: _isGenerating ? 0 : 8,
+                        elevation: 8,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(26),
                         ),
                       ),
-                      child: _isGenerating
-                          ? Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                    valueColor:
-                                        AlwaysStoppedAnimation<Color>(Colors.black),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  'Preparing Video Engine...',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.black,
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.movie_creation_rounded,
-                                  size: 19,
-                                  color: Colors.black,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'Generate Video',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
-                              ],
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.visibility_rounded,
+                            size: 19,
+                            color: Colors.black,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Preview Invitation',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.3,
                             ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Instant rendering with authentic Telugu wedding music & sacred shlokas',
+                    'Review all entered names & ceremony details before generating your video',
+                    textAlign: TextAlign.center,
                     style: GoogleFonts.plusJakartaSans(
                       color: const Color(0xFF64748B),
                       fontSize: 11,

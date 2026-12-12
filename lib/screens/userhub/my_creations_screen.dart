@@ -111,7 +111,7 @@ class MyCreationsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Select any template from the Explore tab and personalize it with your details.',
+                          'Select any invitation from the Explore tab and personalize it with your details.',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 13,
@@ -124,10 +124,44 @@ class MyCreationsScreen extends StatelessWidget {
                 )
               : ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  itemCount: creations.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 16),
+                  itemCount: creations.length + 1,
+                  separatorBuilder: (context, index) => const SizedBox(height: 14),
                   itemBuilder: (context, index) {
-                    final item = creations[index];
+                    if (index == 0) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF191524),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: AppColors.primaryGold.withValues(alpha: 0.35),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.auto_delete_outlined, color: AppColors.primaryGold, size: 18),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '2 Days Offer: Invitations stay here for 48 hours before automatic removal.',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11.5,
+                                  color: AppColors.champagne,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    final item = creations[index - 1];
+                    final displayTitle = item.coupleNames.trim().isNotEmpty
+                        ? item.coupleNames
+                        : (item.title.trim().isNotEmpty ? item.title : 'Royal Invitation');
+                    final displayDate = item.eventDate.trim().isNotEmpty ? item.eventDate : 'Royal Celebration';
+                    final displayVenue = item.venue.trim();
 
                     return Container(
                       decoration: BoxDecoration(
@@ -159,9 +193,11 @@ class MyCreationsScreen extends StatelessWidget {
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(color: AppColors.primaryGold, width: 1),
                                       image: DecorationImage(
-                                        image: (item.thumbnailUrl.isNotEmpty && !item.thumbnailUrl.contains('result'))
-                                            ? AssetImage(item.thumbnailUrl.startsWith('/') ? item.thumbnailUrl.substring(1) : item.thumbnailUrl)
-                                            : const AssetImage('assets/templates/thumb_01_green.jpg'),
+                                        image: item.thumbnailUrl.startsWith('http')
+                                            ? NetworkImage(item.thumbnailUrl) as ImageProvider
+                                            : (item.thumbnailUrl.isNotEmpty && !item.thumbnailUrl.contains('result')
+                                                ? AssetImage(item.thumbnailUrl.startsWith('/') ? item.thumbnailUrl.substring(1) : item.thumbnailUrl)
+                                                : const AssetImage('assets/templates/thumb_01_green.jpg')),
                                         fit: BoxFit.cover,
                                       ),
                                     ),
@@ -188,33 +224,60 @@ class MyCreationsScreen extends StatelessWidget {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        item.coupleNames,
-                                        style: GoogleFonts.playfairDisplay(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.bold,
-                                          color: AppColors.primaryGold,
-                                        ),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              displayTitle,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.playfairDisplay(
+                                                fontSize: 17,
+                                                fontWeight: FontWeight.bold,
+                                                color: AppColors.primaryGold,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.primaryGold.withValues(alpha: 0.14),
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(color: AppColors.primaryGold.withValues(alpha: 0.4), width: 0.8),
+                                            ),
+                                            child: Text(
+                                              '${item.hoursRemaining}h left',
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.primaryGold,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        item.eventDate,
+                                        displayDate,
                                         style: GoogleFonts.plusJakartaSans(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
                                           color: AppColors.champagne,
                                         ),
                                       ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        item.venue,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 11,
-                                          color: AppColors.textSecondary,
+                                      if (displayVenue.isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          displayVenue,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 11,
+                                            color: AppColors.textSecondary,
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ],
                                   ),
                                 ),

@@ -83,9 +83,10 @@ class _WeddingTemplatesGalleryScreenState
       if (catMatched.isNotEmpty) {
         templates = catMatched;
       } else if (widget.occasion.toLowerCase().contains('english')) {
-        // For English Invitation tab, also check all orientations/religions if specific combo is empty, otherwise show empty state cleanly
+        // For English Invitation tab, show exact category match (empty state if none)
         templates = catMatched;
       }
+      templates.sort(ApiService.compareTemplateNaturalOrder);
 
       if (mounted) {
         setState(() {
@@ -266,7 +267,7 @@ class _WeddingTemplatesGalleryScreenState
                             },
                             icon: const Icon(Icons.edit_rounded, size: 16),
                             label: Text(
-                              'Select Template',
+                              'Select Invitation',
                               style: GoogleFonts.plusJakartaSans(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
@@ -578,223 +579,101 @@ class _WeddingTemplatesGalleryScreenState
   }
 
   Widget _buildTemplateCard(TemplateModel tmpl, bool isHorizontal) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF14141B),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.45),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+    return GestureDetector(
+      onTap: () => _showVideoPreviewDialog(tmpl),
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF14141B),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: AppColors.primaryGold.withValues(alpha: 0.25),
+            width: 1,
           ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Preview Image Thumbnail with aspect ratio
-          Expanded(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Image(
-                    image: _resolveImage(tmpl.thumbnailUrl),
-                    fit: BoxFit.cover,
-                    errorBuilder: (ctx, err, stack) => Container(
-                      color: const Color(0xFF1E1E28),
-                      child: const Center(
-                        child: Icon(Icons.videocam, color: Colors.white38, size: 36),
-                      ),
-                    ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.45),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            // Full-bleed Visual Preview Thumbnail (No center play ring or text clutter per Page 7/8/18)
+            Positioned.fill(
+              child: Image(
+                image: _resolveImage(tmpl.thumbnailUrl),
+                fit: BoxFit.cover,
+                errorBuilder: (ctx, err, stack) => Container(
+                  color: const Color(0xFF1E1E28),
+                  child: const Center(
+                    child: Icon(Icons.photo_library_outlined, color: Colors.white38, size: 36),
                   ),
                 ),
+              ),
+            ),
 
-                // Center Play Button to Preview Video
-                Center(
-                  child: GestureDetector(
-                    onTap: () => _showVideoPreviewDialog(tmpl),
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.65),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.primaryGold,
-                          width: 2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primaryGold.withValues(alpha: 0.35),
-                            blurRadius: 12,
-                          ),
-                        ],
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.play_arrow_rounded,
+            // Minimal Clean Corner Badges (Photo count + Religion/AI pill, matching Page 8 reference)
+            Positioned(
+              top: 8,
+              left: 8,
+              right: 8,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          tmpl.hasPhoto ? Icons.photo_library_outlined : Icons.access_time_rounded,
+                          size: 11,
                           color: Colors.white,
-                          size: 28,
                         ),
-                      ),
-                    ),
-                  ),
-                ),
-
-                // Top Badges
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  right: 8,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      // Duration Badge
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.75),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.access_time_rounded, size: 11, color: Colors.white),
-                            const SizedBox(width: 4),
-                            Text(
-                              _formatDuration(tmpl.durationSeconds),
-                              style: GoogleFonts.plusJakartaSans(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Religion badge
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.75),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.primaryGold.withValues(alpha: 0.4), width: 0.8),
-                        ),
-                        child: Text(
-                          tmpl.religion,
+                        const SizedBox(width: 4),
+                        Text(
+                          tmpl.hasPhoto
+                              ? '${tmpl.photoSlotsCount} ${tmpl.photoSlotsCount == 1 ? 'photo' : 'photos'}'
+                              : _formatDuration(tmpl.durationSeconds),
                           style: GoogleFonts.plusJakartaSans(
-                            color: AppColors.champagne,
+                            color: Colors.white,
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-
-          // Card Bottom Details & Action Buttons
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tmpl.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  tmpl.badgeText,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: AppColors.primaryGold,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // Dual Buttons: Preview Video & Select Template
-                Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => _showVideoPreviewDialog(tmpl),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 7),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1E1E28),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: Colors.white24,
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.play_circle_outline_rounded,
-                                  size: 13, color: Colors.white70),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Preview',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: Colors.white70,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: AppColors.primaryGold.withValues(alpha: 0.4),
+                        width: 0.8,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => _onSelectTemplate(tmpl),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 7),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryGold,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Center(
-                            child: Text(
-                              'Select',
-                              style: GoogleFonts.plusJakartaSans(
-                                color: Colors.black,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
+                    child: Text(
+                      tmpl.religion,
+                      style: GoogleFonts.plusJakartaSans(
+                        color: AppColors.champagne,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -825,7 +704,7 @@ class _WeddingTemplatesGalleryScreenState
             ),
             const SizedBox(height: 18),
             Text(
-              'No Matching Templates Found',
+              'No Matching Invitations Found',
               textAlign: TextAlign.center,
               style: GoogleFonts.playfairDisplay(
                 color: Colors.white,
@@ -835,7 +714,7 @@ class _WeddingTemplatesGalleryScreenState
             ),
             const SizedBox(height: 8),
             Text(
-              'We could not find $_currentOrientation templates for $_currentReligion ${widget.occasion}. Try selecting a different religion or orientation.',
+              'We could not find $_currentOrientation invitations for $_currentReligion ${widget.occasion}. Try selecting a different religion or orientation.',
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 color: const Color(0xFF94A3B8),
@@ -883,7 +762,7 @@ class _WeddingTemplatesGalleryScreenState
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          '${widget.occasion} Templates',
+          '${widget.occasion} Invitations',
           style: GoogleFonts.playfairDisplay(
             color: Colors.white,
             fontSize: 20,
@@ -913,7 +792,7 @@ class _WeddingTemplatesGalleryScreenState
                             itemCount: _filteredTemplates!.length,
                             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: is169 ? 1 : 2,
-                              childAspectRatio: is169 ? 1.32 : 0.60,
+                              childAspectRatio: is169 ? 1.72 : 0.60,
                               crossAxisSpacing: 14,
                               mainAxisSpacing: 14,
                             ),

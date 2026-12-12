@@ -84,7 +84,14 @@ export async function GET(request: Request) {
       };
     });
 
-    return NextResponse.json({ count: templates.length, templates });
+    const sortedTemplates = [...templates].sort((a, b) =>
+      String(a.title || a.id || '').localeCompare(String(b.title || b.id || ''), undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      })
+    );
+
+    return NextResponse.json({ count: sortedTemplates.length, templates: sortedTemplates });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

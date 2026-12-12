@@ -303,6 +303,18 @@ class PersonalizationProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // Refresh latest published version (font sizes, coordinates, media) before rendering
+      if (_selectedTemplate != null && _selectedTemplate!.id.isNotEmpty) {
+        try {
+          final latest = await ApiService.instance
+              .getTemplateById(_selectedTemplate!.id)
+              .timeout(const Duration(seconds: 3));
+          if (latest != null) {
+            _selectedTemplate = latest;
+          }
+        } catch (_) {}
+      }
+
       Map<String, dynamic> result;
       if (!kIsWeb) {
         debugPrint('[PersonalizationProvider] Launching Native On-Device FFmpeg Engine...');
@@ -358,14 +370,26 @@ class PersonalizationProvider extends ChangeNotifier {
         _creationId = result['creationId'];
         _isRendering = false;
 
+        final resolvedCouple = _data.coupleTitle.trim().isNotEmpty
+            ? _data.coupleTitle.trim()
+            : (_data.customTextValues.values.where((v) => v.trim().isNotEmpty).take(2).join(' & ').isNotEmpty
+                ? _data.customTextValues.values.where((v) => v.trim().isNotEmpty).take(2).join(' & ')
+                : (_selectedTemplate?.title ?? 'Royal Invitation'));
+        final resolvedTitle = _data.ceremonyTitle.trim().isNotEmpty
+            ? '$resolvedCouple ${_data.ceremonyTitle.trim()}'
+            : resolvedCouple;
+        final resolvedThumb = (_selectedTemplate?.thumbnailUrl.isNotEmpty ?? false)
+            ? _selectedTemplate!.thumbnailUrl
+            : 'assets/templates/thumb_01_green.jpg';
+
         final newCreation = CreationModel(
           id: _creationId ?? 'cr_${DateTime.now().millisecondsSinceEpoch}',
-          title: '${_data.coupleTitle} ${_data.ceremonyTitle}',
-          coupleNames: _data.coupleTitle,
-          eventDate: _data.eventDate,
-          venue: _data.venue,
+          title: resolvedTitle,
+          coupleNames: resolvedCouple,
+          eventDate: _data.eventDate.trim().isNotEmpty ? _data.eventDate.trim() : 'Royal Celebration',
+          venue: _data.venue.trim(),
           videoUrl: _renderedVideoUrl ?? 'assets/templates/template_01_sample_result.mp4',
-          thumbnailUrl: 'assets/templates/thumb_01_green.jpg',
+          thumbnailUrl: resolvedThumb,
           createdAt: DateTime.now(),
         );
 
@@ -416,7 +440,7 @@ class PersonalizationProvider extends ChangeNotifier {
         map[c.id] = c;
       }
 
-      _creations = map.values.toList()
+      _creations = map.values.where((c) => !c.isExpired).toList()
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     } catch (e) {
       debugPrint('Error loading creations: $e');

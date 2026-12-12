@@ -206,7 +206,7 @@ class ReviewDetailsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Photos will appear at these exact timeframes in the template video:',
+                'Photos will appear at these exact timeframes in the invitation video:',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 12,
                   color: const Color(0xFF94A3B8),

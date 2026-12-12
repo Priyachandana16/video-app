@@ -52,17 +52,23 @@ class TemplateTextElement {
   factory TemplateTextElement.fromJson(Map<String, dynamic> json) {
     final rawMin = json['minLength'] ?? json['min_length'];
     final rawMax = json['maxLength'] ?? json['max_length'];
+    final rawFontSize = json['fontSize'] ?? json['font_size'];
+    final parsedFontSize = rawFontSize is num
+        ? rawFontSize.toDouble()
+        : (double.tryParse(rawFontSize?.toString() ?? '') ?? 40.0);
+    final rawX = json['x'] ?? json['pos_x'];
+    final rawY = json['y'] ?? json['pos_y'];
     return TemplateTextElement(
       id: json['id'] ?? '',
       field: json['field'] ?? 'customText',
       label: json['label'] ?? '',
-      defaultText: json['defaultText'] ?? '',
-      x: (json['x'] as num?)?.toDouble() ?? 0.0,
-      y: (json['y'] as num?)?.toDouble() ?? 0.0,
-      fontSize: (json['fontSize'] as num?)?.toDouble() ?? 40.0,
-      fontFamily: json['fontFamily'] ?? 'Cinzel',
-      fontColor: json['fontColor'] ?? '#FFD700',
-      fontWeight: json['fontWeight']?.toString() ?? 'normal',
+      defaultText: json['defaultText'] ?? json['default_text'] ?? '',
+      x: rawX is num ? rawX.toDouble() : (double.tryParse(rawX?.toString() ?? '') ?? 0.0),
+      y: rawY is num ? rawY.toDouble() : (double.tryParse(rawY?.toString() ?? '') ?? 0.0),
+      fontSize: parsedFontSize,
+      fontFamily: json['fontFamily'] ?? json['font_family'] ?? 'Cinzel',
+      fontColor: json['fontColor'] ?? json['font_color'] ?? '#FFD700',
+      fontWeight: (json['fontWeight'] ?? json['font_weight'])?.toString() ?? 'normal',
       strokeEnabled: json['strokeEnabled'] == true,
       strokeWidth: (json['strokeWidth'] as num?)?.toDouble() ?? 2.0,
       strokeColor: json['strokeColor'] ?? '#000000',
@@ -259,7 +265,7 @@ class TemplateModel {
     var rawImage = (json['imageElements'] ?? json['image_elements']) as List?;
     Map<String, dynamic> config = {};
 
-    // If Supabase returned template_versions join, extract full config!
+    // Always prioritize latest template_versions config over potentially stale root columns!
     if (json['template_versions'] is List && (json['template_versions'] as List).isNotEmpty) {
       final versions = List<dynamic>.from(json['template_versions']);
       versions.sort((a, b) {
@@ -270,11 +276,13 @@ class TemplateModel {
       final first = versions.first;
       if (first is Map && first['config'] is Map) {
         config = Map<String, dynamic>.from(first['config'] as Map);
-        if (rawText == null || rawText.isEmpty) {
-          rawText = (config['textElements'] ?? config['text_elements']) as List?;
+        final verText = (config['textElements'] ?? config['text_elements']) as List?;
+        if (verText != null && verText.isNotEmpty) {
+          rawText = verText;
         }
-        if (rawImage == null || rawImage.isEmpty) {
-          rawImage = (config['imageElements'] ?? config['image_elements']) as List?;
+        final verImage = (config['imageElements'] ?? config['image_elements']) as List?;
+        if (verImage != null && verImage.isNotEmpty) {
+          rawImage = verImage;
         }
       }
     }
@@ -359,12 +367,15 @@ class TemplateModel {
         ?.toDouble() ??
         0.12;
 
+    final String resolvedOrientation = (config['orientation'] ?? json['orientation'] ?? '9:16').toString();
+    final bool isVerticalCanvas = resolvedOrientation == '9:16';
+
     return TemplateModel(
       id: json['id'] ?? '',
       title: json['title'] ?? config['title'] ?? '',
       category: json['category'] ?? config['category'] ?? 'Wedding',
       religion: json['religion'] ?? config['religion'] ?? 'Hindu',
-      orientation: json['orientation'] ?? config['orientation'] ?? '9:16',
+      orientation: resolvedOrientation,
       hasPhoto: hasPhotoVal,
       photoSlotsCount: slotCount,
       durationSeconds: duration,
@@ -375,8 +386,8 @@ class TemplateModel {
       thumbnailUrl: json['thumbnailUrl'] ?? json['thumbnail_url'] ?? config['thumbnailUrl'] ?? '',
       sampleResultPath: json['sampleResultPath'] ?? json['sample_result_url'] ?? config['sampleResultPath'] ?? config['sampleResultUrl'],
       templateThumbUrl: json['templateThumbUrl'] ?? json['thumbnail_url'] ?? config['thumbnailUrl'],
-      canvasWidth: (json['canvasWidth'] ?? json['canvas_width'] ?? config['canvasWidth'] as num?)?.toInt() ?? 1920,
-      canvasHeight: (json['canvasHeight'] ?? json['canvas_height'] ?? config['canvasHeight'] as num?)?.toInt() ?? 1080,
+      canvasWidth: (config['canvasWidth'] ?? json['canvasWidth'] ?? json['canvas_width'] as num?)?.toInt() ?? (isVerticalCanvas ? 1080 : 1920),
+      canvasHeight: (config['canvasHeight'] ?? json['canvasHeight'] ?? json['canvas_height'] as num?)?.toInt() ?? (isVerticalCanvas ? 1920 : 1080),
       timelineConfig: (json['timelineConfig'] ?? json['timeline_config'] ?? config['timelineConfig']) as Map<String, dynamic>?,
       masterVideoChromaKey: resolvedMasterChroma,
       masterVideoChromaKeyColor: chromaColor,

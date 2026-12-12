@@ -114,7 +114,7 @@ async function getTemplates({ religion, orientation, hasPhoto, category } = {}) 
       masterVideoChromaKeySimilarity: cfg.masterVideoChromaKeySimilarity ?? 0.35,
       masterVideoChromaKeyBlend: cfg.masterVideoChromaKeyBlend ?? 0.10
     };
-  });
+  }).sort((a, b) => (a.title || a.id || '').localeCompare(b.title || b.id || '', undefined, { numeric: true, sensitivity: 'base' }));
 }
 
 /**
@@ -142,10 +142,15 @@ async function getTemplateById(id) {
     .maybeSingle();
 
   if (ver && ver.config) {
+    const resolvedOrientation = ver.config.orientation || tmpl.orientation || '9:16';
+    const isVert = resolvedOrientation === '9:16';
     return {
       ...ver.config,
       id: tmpl.id,
       title: tmpl.title,
+      orientation: resolvedOrientation,
+      canvasWidth: ver.config.canvasWidth || tmpl.canvas_width || (isVert ? 1080 : 1920),
+      canvasHeight: ver.config.canvasHeight || tmpl.canvas_height || (isVert ? 1920 : 1080),
       currentVersion: tmpl.current_version,
       templateVersionId: ver.id,
       textElements: Array.isArray(ver.config.textElements) ? ver.config.textElements : [],

@@ -99,8 +99,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   children: [
                     // Official Logo displaying full emblem, pink-and-gold lettering, hearts, and Telugu tagline
                     Container(
-                      constraints: const BoxConstraints(maxWidth: 320, maxHeight: 320),
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      constraints: const BoxConstraints(maxWidth: 360, maxHeight: 360),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       child: Image.asset(
                         'assets/official_logo.png',
                         fit: BoxFit.contain,

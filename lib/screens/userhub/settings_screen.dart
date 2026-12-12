@@ -114,7 +114,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   subtitle: Text(
-                    'All template videos & audio are royalty-free licensed for personal use',
+                    'All invitation videos & audio are royalty-free licensed for personal use',
                     style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.textSecondary),
                   ),
                   trailing: const Icon(Icons.verified_outlined, color: AppColors.emeraldFree, size: 20),

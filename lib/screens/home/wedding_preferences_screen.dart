@@ -729,159 +729,99 @@ class _WeddingPreferencesScreenState extends State<WeddingPreferencesScreen> {
             ),
           ),
 
-          // Main Responsive Content
+          // Main Responsive Single-Viewport Content (Fits completely without scrollbar)
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final availableHeight = constraints.maxHeight;
+                final isCompact = availableHeight < 680;
+                final isTight = availableHeight < 610;
 
-                // Dynamically scale card heights based on viewport height so cards fill richly like Image 2
-                final double orientationCardHeight = (availableHeight > 780)
-                    ? 162.0
-                    : (availableHeight > 680 ? 150.0 : 136.0);
-                final double religionCardHeight = (availableHeight > 780)
-                    ? 184.0
-                    : (availableHeight > 680 ? 168.0 : 146.0);
-                final double photoCardHeight = (availableHeight > 780)
-                    ? 102.0
-                    : (availableHeight > 680 ? 92.0 : 82.0);
+                final double sectionGap = isTight ? 4.0 : (isCompact ? 6.0 : 10.0);
+                final double headerGap = isTight ? 4.0 : (isCompact ? 5.0 : 7.0);
+                final double ctaHeight = isTight ? 44.0 : 48.0;
+                final double titleFontSize = isTight ? 20.0 : (isCompact ? 22.0 : 24.0);
 
-                // Calculate balanced gap between sections so there is NO giant black empty space at the bottom
-                // Total fixed elements height ~ 470px + card heights
-                final double totalCardHeights = orientationCardHeight + religionCardHeight + photoCardHeight + 170.0;
-                final double remainingSpace = availableHeight - totalCardHeights;
-                final double sectionGap = (remainingSpace > 0)
-                    ? (remainingSpace / 4).clamp(12.0, 28.0)
-                    : 10.0;
-                final double headerGap = (availableHeight > 720) ? 8.0 : 5.0;
+                // Reserve exact fixed overhead (Header + 3 Section Headers + Gaps + CTA + padding)
+                final double fixedOverhead = 46.0 + 68.0 + (headerGap * 3) + (sectionGap * 3) + ctaHeight + 18.0;
+                final double cardBudget = (availableHeight - fixedOverhead).clamp(240.0, 520.0);
 
-                return ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context).copyWith(
-                    scrollbars: false,
-                    overscroll: false,
+                final double orientationCardHeight = (cardBudget * 0.35).clamp(96.0, 154.0);
+                final double religionCardHeight = (cardBudget * 0.40).clamp(108.0, 176.0);
+                final double photoCardHeight = (cardBudget * 0.25).clamp(74.0, 102.0);
+
+                return Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: constraints.maxWidth < 360 ? 12 : 16,
+                    vertical: isTight ? 4 : 6,
                   ),
-                  child: SingleChildScrollView(
-                    physics: const ClampingScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: constraints.maxHeight - 16,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 1. TOP HEADER & SCREEN TITLES (Back arrow & Lotus removed per client design for exact single-screen fit)
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // 1. TOP HEADER & SCREEN TITLES
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                          Text(
+                            _pageTitle,
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.cinzel(
+                              fontSize: titleFontSize,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.5,
+                              foreground: Paint()
+                                ..shader = const LinearGradient(
+                                  colors: [Color(0xFFFFF4D1), Color(0xFFF3C769), Color(0xFFD89F34)],
+                                ).createShader(const Rect.fromLTWH(0.0, 0.0, 320.0, 40.0)),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+
+                          // Subtitle with Decorative Golden Flanking Lines
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  // Back Button at top-left
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: GestureDetector(
-                                      onTap: () => Navigator.of(context).pop(),
-                                      child: Container(
-                                        width: 38,
-                                        height: 38,
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF1B112D).withValues(alpha: 0.8),
-                                          borderRadius: BorderRadius.circular(10),
-                                          border: Border.all(
-                                            color: const Color(0xFFD4AF37).withValues(alpha: 0.5),
-                                            width: 1.2,
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black.withValues(alpha: 0.4),
-                                              blurRadius: 8,
-                                              offset: const Offset(0, 2),
-                                            ),
-                                          ],
-                                        ),
-                                        child: const Center(
-                                          child: Icon(
-                                            Icons.arrow_back,
-                                            color: Color(0xFFF3C769),
-                                            size: 18,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
+                              Container(
+                                width: 32,
+                                height: 1,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Colors.transparent,
+                                      const Color(0xFFD4AF37).withValues(alpha: 0.7),
+                                    ],
                                   ),
-
-                                  // Golden Lotus Motif at top-center
-                                  Image.asset(
-                                    'assets/images/golden_lotus.png',
-                                    height: 22,
-                                    fit: BoxFit.contain,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-
-                              // Screen Title
-                              Text(
-                                _pageTitle,
-                                textAlign: TextAlign.center,
-                                style: GoogleFonts.cinzel(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.5,
-                                  foreground: Paint()
-                                    ..shader = const LinearGradient(
-                                      colors: [Color(0xFFFFF4D1), Color(0xFFF3C769), Color(0xFFD89F34)],
-                                    ).createShader(const Rect.fromLTWH(0.0, 0.0, 320.0, 40.0)),
                                 ),
                               ),
-                              const SizedBox(height: 4),
-
-                              // Subtitle with Decorative Golden Flanking Lines
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    width: 32,
-                                    height: 1,
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          Colors.transparent,
-                                          const Color(0xFFD4AF37).withValues(alpha: 0.7),
-                                        ],
-                                      ),
-                                    ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                child: Text(
+                                  _pageSubtitle,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: const Color(0xFFE2C98F),
+                                    fontSize: isTight ? 11.0 : 12.0,
+                                    fontWeight: FontWeight.w400,
+                                    letterSpacing: 0.3,
                                   ),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                                    child: Text(
-                                      _pageSubtitle,
-                                      style: GoogleFonts.plusJakartaSans(
-                                        color: const Color(0xFFE2C98F),
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w400,
-                                        letterSpacing: 0.3,
-                                      ),
-                                    ),
+                                ),
+                              ),
+                              Container(
+                                width: 32,
+                                height: 1,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      const Color(0xFFD4AF37).withValues(alpha: 0.7),
+                                      Colors.transparent,
+                                    ],
                                   ),
-                                  Container(
-                                    width: 32,
-                                    height: 1,
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          const Color(0xFFD4AF37).withValues(alpha: 0.7),
-                                          Colors.transparent,
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ],
                           ),
+                        ],
+                      ),
                           SizedBox(height: sectionGap),
 
                           // 2. SECTION 1: VIDEO ORIENTATION
@@ -969,10 +909,10 @@ class _WeddingPreferencesScreenState extends State<WeddingPreferencesScreen> {
 
                           // 5. BOTTOM CTA BUTTON: "✦ Create Invitation ❯"
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.only(bottom: 4),
                             child: SizedBox(
                               width: double.infinity,
-                              height: 52,
+                              height: ctaHeight,
                               child: ElevatedButton(
                                 onPressed: _isReady ? _onViewTemplates : null,
                                 style: ElevatedButton.styleFrom(
@@ -1042,9 +982,7 @@ class _WeddingPreferencesScreenState extends State<WeddingPreferencesScreen> {
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                );
+                    );
               },
             ),
           ),

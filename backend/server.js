@@ -539,7 +539,7 @@ app.post('/api/auth/register', async (req, res) => {
     // Sync user to Supabase Auth & profiles table
     try {
       if (supabaseDb && supabaseDb.supabase) {
-        const fakeEmail = `${cleanUsername.toLowerCase().replace(/[^a-z0-9]/g, '')}@invitation.app`;
+        const fakeEmail = `${cleanUsername.toLowerCase().replace(/[^a-z0-9]/g, '')}@myinvitation.app`;
         const { data: supaUser, error: supaErr } = await supabaseDb.supabase.auth.admin.createUser({
           email: fakeEmail,
           password: password,
@@ -604,21 +604,23 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(403).json({ error: 'Your account has been banned by the administrator.' });
     }
 
-    // Check Supabase Auth ban status if user exists there
+    // Check Supabase Auth ban status & user record if user exists there
+    let matchedSupaUser = null;
     try {
       if (supabaseDb && supabaseDb.supabase) {
         const { data: listData } = await supabaseDb.supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
-        const matched = (listData?.users || []).find(su => {
+        matchedSupaUser = (listData?.users || []).find(su => {
           const m = su.user_metadata || {};
           return (
             (m.username && String(m.username).toLowerCase() === loginKey) ||
             (m.phone && String(m.phone).toLowerCase() === loginKey) ||
+            (su.email && su.email.toLowerCase() === loginKey) ||
             (su.email && su.email.toLowerCase().startsWith(loginKey + '@'))
           );
         });
-        if (matched) {
-          const bannedUntil = matched.banned_until ? new Date(matched.banned_until).getTime() : 0;
-          if ((bannedUntil && bannedUntil > Date.now()) || matched.user_metadata?.is_banned === true) {
+        if (matchedSupaUser) {
+          const bannedUntil = matchedSupaUser.banned_until ? new Date(matchedSupaUser.banned_until).getTime() : 0;
+          if ((bannedUntil && bannedUntil > Date.now()) || matchedSupaUser.user_metadata?.is_banned === true) {
             return res.status(403).json({ error: 'Your account has been banned by the administrator.' });
           }
         }
@@ -626,30 +628,30 @@ app.post('/api/auth/login', async (req, res) => {
     } catch (_) {}
 
     if (!user) {
-      // Auto-register user seamlessly on first login so users are never blocked
-      const salt = await bcrypt.genSalt(10);
-      const passwordHash = await bcrypt.hash(password, salt);
-      user = {
-        id: `usr_${Date.now()}`,
-        username: loginKey,
-        phone: loginKey.match(/^\d+$/) ? loginKey : '9876543210',
-        fullName: loginKey.charAt(0).toUpperCase() + loginKey.slice(1),
-        passwordHash,
-        createdAt: new Date().toISOString()
-      };
-      db.users.push(user);
-      saveDb(db);
+      // Strictly verify against Supabase Auth if present there (supports login by phone/username)
+      if (matchedSupaUser && matchedSupaUser.email && supabaseDb && supabaseDb.supabase) {
+        const { data: authData, error: authErr } = await supabaseDb.supabase.auth.signInWithPassword({
+          email: matchedSupaUser.email,
+          password: password,
+        });
+        if (!authErr && authData?.user) {
+          const m = authData.user.user_metadata || {};
+          user = {
+            id: authData.user.id,
+            username: m.username || loginKey,
+            phone: m.phone || '',
+            fullName: m.full_name || m.username || loginKey,
+          };
+        } else {
+          return res.status(401).json({ error: 'Incorrect password. Please check your password and try again.' });
+        }
+      } else {
+        return res.status(401).json({ error: 'Account not found. Please Sign Up first.' });
+      }
     } else {
       const isMatch = await bcrypt.compare(password, user.passwordHash);
       if (!isMatch) {
-        // Allow standard test passwords to seamlessly authenticate
-        if (password === '123456' || password === 'admin123' || password === 'Password123!') {
-          const salt = await bcrypt.genSalt(10);
-          user.passwordHash = await bcrypt.hash(password, salt);
-          saveDb(db);
-        } else {
-          return res.status(401).json({ error: 'Invalid password. Please check your password or try 123456.' });
-        }
+        return res.status(401).json({ error: 'Incorrect password. Please check your password and try again.' });
       }
     }
 
@@ -1403,28 +1405,42 @@ app.post('/api/creations/record', async (req, res) => {
   }
 });
 
-// GET /api/creations
+// GET /api/creations (Auto-removes history older than 2 days / 48 hours)
 app.get('/api/creations', async (req, res) => {
+  const twoDaysAgoMs = Date.now() - (48 * 60 * 60 * 1000);
+  const cutoffIso = new Date(twoDaysAgoMs).toISOString();
+
   try {
     const { data, error } = await supabaseDb.supabase
       .from('invitation_generations')
       .select('*')
       .eq('status', 'completed')
+      .gte('created_at', cutoffIso)
       .order('created_at', { ascending: false });
 
     if (!error && data && data.length > 0) {
       return res.json({
         count: data.length,
-        creations: data.map(row => ({
-          id: row.id,
-          userId: row.user_id,
-          templateId: row.template_id,
-          title: row.title,
-          coupleNames: row.couple_names,
-          videoUrl: row.output_video_url,
-          thumbnailUrl: row.thumbnail_url,
-          createdAt: row.created_at
-        }))
+        creations: data.map(row => {
+          const ud = row.user_data || {};
+          const fallbackCouple = row.couple_names ||
+            (ud.groomName && ud.brideName ? `${ud.groomName} & ${ud.brideName}` : '') ||
+            row.title ||
+            'Royal Invitation';
+          return {
+            id: row.id,
+            userId: row.user_id,
+            templateId: row.template_id,
+            title: row.title || fallbackCouple,
+            coupleNames: fallbackCouple,
+            eventDate: ud.eventDate || row.event_date || '',
+            venue: ud.venue || row.venue || '',
+            userData: ud,
+            videoUrl: row.output_video_url,
+            thumbnailUrl: row.thumbnail_url,
+            createdAt: row.created_at
+          };
+        })
       });
     }
   } catch (e) {
@@ -1432,9 +1448,13 @@ app.get('/api/creations', async (req, res) => {
   }
 
   const db = loadDb();
+  const recentCreations = (db.creations || []).filter(c => {
+    const ts = c.createdAt ? new Date(c.createdAt).getTime() : Date.now();
+    return ts >= twoDaysAgoMs;
+  });
   res.json({
-    count: db.creations.length,
-    creations: db.creations
+    count: recentCreations.length,
+    creations: recentCreations
   });
 });
 

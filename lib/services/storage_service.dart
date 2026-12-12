@@ -17,7 +17,17 @@ class StorageService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getStringList(_creationsKey) ?? [];
-      return raw.map((item) => CreationModel.fromJson(jsonDecode(item))).toList();
+      final parsed = raw
+          .map((item) => CreationModel.fromJson(jsonDecode(item)))
+          .where((c) => !c.isExpired)
+          .toList();
+      if (parsed.length != raw.length) {
+        await prefs.setStringList(
+          _creationsKey,
+          parsed.map((c) => jsonEncode(c.toJson())).toList(),
+        );
+      }
+      return parsed;
     } catch (_) {
       return [];
     }

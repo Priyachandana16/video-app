@@ -37,6 +37,7 @@ class _SearchScreenState extends State<SearchScreen> {
     setState(() => _isLoading = true);
     try {
       final templates = await ApiService.instance.getTemplates();
+      templates.sort(ApiService.compareTemplateNaturalOrder);
       if (mounted) {
         setState(() {
           _allTemplates = templates;
@@ -123,7 +124,7 @@ class _SearchScreenState extends State<SearchScreen> {
         elevation: 0,
         centerTitle: false,
         title: Text(
-          'Search Templates',
+          'Search Invitations',
           style: GoogleFonts.playfairDisplay(
             color: Colors.white,
             fontSize: 22,
@@ -165,7 +166,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                       cursorColor: AppColors.primaryGold,
                       decoration: InputDecoration(
-                        hintText: 'Search invitation templates...',
+                        hintText: 'Search invitations...',
                         hintStyle: GoogleFonts.plusJakartaSans(
                           color: const Color(0xFF64748B),
                           fontSize: 13,
@@ -200,7 +201,7 @@ class _SearchScreenState extends State<SearchScreen> {
               children: [
                 Text(
                   _searchController.text.trim().isEmpty
-                      ? 'All Invitation Templates (${_filteredTemplates.length})'
+                      ? 'All Invitations (${_filteredTemplates.length})'
                       : 'Search Results (${_filteredTemplates.length})',
                   style: GoogleFonts.plusJakartaSans(
                     color: const Color(0xFF94A3B8),
@@ -269,7 +270,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
             const SizedBox(height: 18),
             Text(
-              'No templates found',
+              'No invitations found',
               textAlign: TextAlign.center,
               style: GoogleFonts.playfairDisplay(
                 color: Colors.white,
@@ -279,7 +280,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'We couldn\'t find any templates matching "${_searchController.text}". Try searching for Half Saree Ceremony, Wedding, Birthday, Housewarming, or Engagement.',
+              'We couldn\'t find any invitations matching "${_searchController.text}". Try searching for Half Saree Ceremony, Wedding, Birthday, Housewarming, or Engagement.',
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 color: const Color(0xFF94A3B8),
@@ -300,7 +301,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
               ),
               child: Text(
-                'Show All Templates',
+                'Show All Invitations',
                 style: GoogleFonts.plusJakartaSans(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
@@ -318,9 +319,9 @@ class _SearchScreenState extends State<SearchScreen> {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: 0.68,
+        childAspectRatio: 0.62,
         crossAxisSpacing: 14,
-        mainAxisSpacing: 16,
+        mainAxisSpacing: 14,
       ),
       itemCount: _filteredTemplates.length,
       itemBuilder: (context, index) {
@@ -350,218 +351,80 @@ class _SearchScreenState extends State<SearchScreen> {
               ],
             ),
             clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Stack(
               children: [
-                // Template Thumbnail
-                Expanded(
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: Image(
-                          image: _resolveImage(tmpl.thumbnailUrl),
-                          fit: BoxFit.cover,
-                          errorBuilder: (ctx, err, stack) => Container(
-                            color: const Color(0xFF1E1E28),
-                            child: const Center(
-                              child: Icon(
-                                Icons.videocam,
-                                color: Colors.white38,
-                                size: 36,
-                              ),
-                            ),
-                          ),
+                // Full-bleed Visual Preview Thumbnail (No center play ring or text clutter per Page 7/8/18)
+                Positioned.fill(
+                  child: Image(
+                    image: _resolveImage(tmpl.thumbnailUrl),
+                    fit: BoxFit.cover,
+                    errorBuilder: (ctx, err, stack) => Container(
+                      color: const Color(0xFF1E1E28),
+                      child: const Center(
+                        child: Icon(
+                          Icons.photo_library_outlined,
+                          color: Colors.white38,
+                          size: 36,
                         ),
                       ),
-
-                      // Play overlay icon
-                      Center(
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.4),
-                              width: 1.2,
-                            ),
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.play_arrow_rounded,
-                              color: Colors.white,
-                              size: 22,
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // Duration Badge (Top Left)
-                      Positioned(
-                        top: 8,
-                        left: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.75),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.access_time_rounded,
-                                size: 10,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                _formatDuration(tmpl.durationSeconds),
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      // Photo slots badge (Top Right)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.75),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            tmpl.hasPhoto
-                                ? '${tmpl.photoSlotsCount} Photos'
-                                : 'Without Photo',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: tmpl.hasPhoto
-                                  ? const Color(0xFFFF7597)
-                                  : AppColors.champagne,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // Premium Badge (Bottom Right over thumbnail, only if premium)
-                      if (isPremium)
-                        Positioned(
-                          bottom: 8,
-                          right: 8,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [
-                                  Color(0xFFD4AF37),
-                                  Color(0xFFA17A20),
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: Text(
-                              'PREMIUM',
-                              style: GoogleFonts.plusJakartaSans(
-                                color: Colors.black,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
                 ),
 
-                // Card Bottom Details
-                Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                // Top Corner Badges (Duration / Photos / AI-Premium, like Page 8 reference)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  right: 8,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        tmpl.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.plusJakartaSans(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            tmpl.category,
-                            style: GoogleFonts.plusJakartaSans(
-                              color: AppColors.champagne,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            tmpl.orientation,
-                            style: GoogleFonts.plusJakartaSans(
-                              color: const Color(0xFF64748B),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Select Button
                       Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1E1E28),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: AppColors.primaryGold.withValues(alpha: 0.3),
-                            width: 0.8,
-                          ),
+                          color: Colors.black.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(6),
                         ),
-                        child: Center(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.auto_awesome,
-                                size: 12,
-                                color: AppColors.primaryGold,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              tmpl.hasPhoto ? Icons.photo_library_outlined : Icons.access_time_rounded,
+                              size: 10,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              tmpl.hasPhoto
+                                  ? '${tmpl.photoSlotsCount} ${tmpl.photoSlotsCount == 1 ? 'photo' : 'photos'}'
+                                  : _formatDuration(tmpl.durationSeconds),
+                              style: GoogleFonts.plusJakartaSans(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
                               ),
-                              const SizedBox(width: 5),
-                              Text(
-                                'Customize',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: AppColors.primaryGold,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
+                      if (isPremium)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFD4AF37), Color(0xFFA17A20)],
+                            ),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            'PRO',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: Colors.black,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),

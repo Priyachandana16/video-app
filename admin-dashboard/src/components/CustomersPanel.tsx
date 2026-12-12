@@ -546,3 +546,4 @@ export default function CustomersPanel() {
     </div>
   );
 }
+

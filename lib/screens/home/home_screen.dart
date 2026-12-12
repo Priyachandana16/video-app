@@ -19,51 +19,62 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final String _selectedOccasion = 'Wedding';
   int _selectedLanguageTab = 0; // 0 = All / Telugu, 1 = English Invitation
 
   final List<Map<String, dynamic>> _occasions = [
     {
       'title': 'Half Saree Ceremony',
       'count': '35+ designs',
-      'icon': Icons.auto_awesome_rounded,
-      'color': const Color(0xFF381B2E), // Rich Violet / Saree Silk
-      'borderColor': const Color(0xFFE879F9),
+      'icon': Icons.temple_hindu_rounded,
+      'gradientColors': [const Color(0xFF4B2810), const Color(0xFF8B4F19), const Color(0xFF5A2A0C)],
+      'accentColor': const Color(0xFFFBBF24),
+      'borderColor': const Color(0xFFE8C169),
+      'badgeImage': 'assets/images/religion_hindu.png',
     },
     {
       'title': 'Wedding',
       'count': '100+ designs',
       'icon': Icons.favorite_rounded,
-      'color': const Color(0xFF481622), // Burgundy / Wine
-      'borderColor': const Color(0xFFFF5277),
+      'gradientColors': [const Color(0xFF5A0E1B), const Color(0xFF8E162B), const Color(0xFF420A14)],
+      'accentColor': const Color(0xFFFF6B8B),
+      'borderColor': const Color(0xFFE8C169),
+      'badgeImage': 'assets/images/photo_couple_frame.png',
     },
     {
       'title': 'Birthday',
       'count': '45+ designs',
-      'icon': Icons.celebration_rounded,
-      'color': const Color(0xFF1C476E), // Ocean Blue
-      'borderColor': const Color(0xFF60A5FA),
+      'icon': Icons.cake_rounded,
+      'gradientColors': [const Color(0xFF0E3A6A), const Color(0xFF1E66A8), const Color(0xFF102B52)],
+      'accentColor': const Color(0xFF60A5FA),
+      'borderColor': const Color(0xFF93C5FD),
+      'badgeImage': null,
     },
     {
       'title': 'Housewarming',
       'count': '30+ designs',
-      'icon': Icons.home_rounded,
-      'color': const Color(0xFF382312), // Bronze / Warm Diya
-      'borderColor': const Color(0xFFFBBF24),
+      'icon': Icons.villa_rounded,
+      'gradientColors': [const Color(0xFF3E3019), const Color(0xFF8A672C), const Color(0xFF2E2110)],
+      'accentColor': const Color(0xFFFCD34D),
+      'borderColor': const Color(0xFFE8C169),
+      'badgeImage': null,
     },
     {
       'title': 'Engagement',
       'count': '40+ designs',
       'icon': Icons.diamond_rounded,
-      'color': const Color(0xFF1D3328), // Emerald / Jade
-      'borderColor': const Color(0xFF34D399),
+      'gradientColors': [const Color(0xFF4A2512), const Color(0xFF7D451B), const Color(0xFF33180B)],
+      'accentColor': const Color(0xFFF59E0B),
+      'borderColor': const Color(0xFFE8C169),
+      'badgeImage': null,
     },
     {
       'title': 'AI-Generated Invitations',
       'count': 'AI Magic',
-      'icon': Icons.psychology_alt_rounded,
-      'color': const Color(0xFF26183D), // Deep Purple / Galaxy
-      'borderColor': const Color(0xFFA78BFA),
+      'icon': Icons.memory_rounded,
+      'gradientColors': [const Color(0xFF1E1348), const Color(0xFF4C1D95), const Color(0xFF1B103D)],
+      'accentColor': const Color(0xFFA78BFA),
+      'borderColor': const Color(0xFFC084FC),
+      'badgeImage': null,
     },
   ];
 
@@ -103,71 +114,147 @@ class _HomeScreenState extends State<HomeScreen> {
     return AssetImage(url);
   }
 
-  String _formatDuration(int seconds) {
-    final m = seconds ~/ 60;
-    final s = (seconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-
   Widget _buildOccasionGridCard(Map<String, dynamic> occ) {
     final occasionTitle = occ['title'] as String;
-    final isWedding = occasionTitle == 'Wedding';
-    final isSelected = _selectedOccasion == occasionTitle;
-    final Color bg = occ['color'] as Color;
-    final Color border = occ['borderColor'] as Color;
+    final List<Color> gradientColors = occ['gradientColors'] as List<Color>;
+    final Color accentColor = occ['accentColor'] as Color;
+    final Color borderColor = occ['borderColor'] as Color;
+    final String? badgeImage = occ['badgeImage'] as String?;
+    final bool isAI = occasionTitle.contains('AI');
 
     return GestureDetector(
       onTap: () => _navigateToOccasionPreferences(occasionTitle),
       child: Container(
-        height: 104,
-        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: (isWedding || isSelected) ? border : Colors.white.withValues(alpha: 0.08),
-            width: (isWedding || isSelected) ? 1.5 : 1,
+          gradient: LinearGradient(
+            colors: gradientColors,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-          boxShadow: isWedding
-              ? [
-                  BoxShadow(
-                    color: border.withValues(alpha: 0.25),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ]
-              : null,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Icon(
-              occ['icon'] as IconData,
-              color: Colors.white,
-              size: 26,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: borderColor.withValues(alpha: 0.8),
+            width: 1.3,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: accentColor.withValues(alpha: 0.22),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  occ['title'] as String,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            if (badgeImage != null)
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 82,
+                child: Opacity(
+                  opacity: 0.72,
+                  child: Image.asset(
+                    badgeImage,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  occ['count'] as String,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
+              ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.black.withValues(alpha: 0.10),
+                      Colors.black.withValues(alpha: 0.45),
+                      Colors.black.withValues(alpha: 0.72),
+                    ],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
                   ),
                 ),
-              ],
+              ),
+            ),
+            if (badgeImage == null)
+              Positioned(
+                left: 10,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: isAI
+                          ? const Color(0xFF4F46E5).withValues(alpha: 0.35)
+                          : accentColor.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: accentColor.withValues(alpha: 0.7),
+                        width: 1.4,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: accentColor.withValues(alpha: 0.35),
+                          blurRadius: 12,
+                        ),
+                      ],
+                    ),
+                    child: isAI
+                        ? Center(
+                            child: Text(
+                              'AI',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                          )
+                        : Icon(
+                            occ['icon'] as IconData,
+                            color: Colors.white,
+                            size: 26,
+                          ),
+                  ),
+                ),
+              ),
+            Positioned(
+              right: 10,
+              top: 8,
+              bottom: 8,
+              left: badgeImage != null ? 72 : 66,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    occasionTitle,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.playfairDisplay(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      height: 1.15,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    occ['count'] as String,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: Colors.white.withValues(alpha: 0.92),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -219,127 +306,53 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // Top Badges Row (Screenshot 6 Layout)
-            Positioned(
-              top: 10,
-              left: 10,
-              right: 10,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // Duration & Photos Badges
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+            // Clean Minimal Corner Badges (Matches Page 8 clean visual cards - no bottom title/subtitle clutter)
+            if (tmpl.hasPhoto || isGold)
+              Positioned(
+                top: 10,
+                left: 10,
+                right: 10,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    if (tmpl.hasPhoto)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.videocam_rounded, size: 12, color: Colors.white),
-                            const SizedBox(width: 4),
-                            Text(
-                              _formatDuration(tmpl.durationSeconds),
-                              style: GoogleFonts.plusJakartaSans(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
+                          color: Colors.black.withValues(alpha: 0.62),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '${tmpl.photoSlotsCount} photos',
+                          '${tmpl.photoSlotsCount} ${tmpl.photoSlotsCount == 1 ? 'photo' : 'photos'}',
                           style: GoogleFonts.plusJakartaSans(
                             color: Colors.white,
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        gradient: isGold
+                            ? const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFD97706)])
+                            : const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)]),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                    ],
-                  ),
-
-                  // AI / Premium Pill
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      gradient: isGold
-                          ? const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFD97706)])
-                          : const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)]),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      isGold ? 'PREMIUM' : 'AI',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Bottom Gradient Info Overlay
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(10, 36, 10, 10),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.95),
-                      Colors.black.withValues(alpha: 0.6),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      tmpl.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      tmpl.badgeText,
-                      style: GoogleFonts.plusJakartaSans(
-                        color: isChroma ? const Color(0xFF34D399) : const Color(0xFFFBBF24),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
+                      child: Text(
+                        isGold ? 'PRO' : 'AI',
+                        style: GoogleFonts.plusJakartaSans(
+                          color: Colors.white,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -483,164 +496,29 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // Browse by occasion Title + Telugu / English Invitation Tab Switcher
+            // Telugu Invitations Royal Parchment Banner (Matching Client Reference Page 2)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Browse by occasion',
-                      style: GoogleFonts.playfairDisplay(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Pick an occasion to discover handcrafted templates',
-                      style: GoogleFonts.plusJakartaSans(
-                        color: const Color(0xFF94A3B8),
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF15151E),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: AppColors.primaryGold.withValues(alpha: 0.28),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () => setState(() => _selectedLanguageTab = 0),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(vertical: 9),
-                                decoration: BoxDecoration(
-                                  gradient: _selectedLanguageTab == 0
-                                      ? const LinearGradient(
-                                          colors: [Color(0xFFE8C169), Color(0xFFC79224)],
-                                        )
-                                      : null,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.temple_hindu_rounded,
-                                      size: 15,
-                                      color: _selectedLanguageTab == 0 ? Colors.black : Colors.white70,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      'All Occasions',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: _selectedLanguageTab == 0 ? Colors.black : Colors.white70,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () {
-                                setState(() => _selectedLanguageTab = 1);
-                                _navigateToOccasionPreferences('English Invitation');
-                              },
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(vertical: 9),
-                                decoration: BoxDecoration(
-                                  gradient: _selectedLanguageTab == 1
-                                      ? const LinearGradient(
-                                          colors: [Color(0xFFE8C169), Color(0xFFC79224)],
-                                        )
-                                      : null,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.translate_rounded,
-                                      size: 15,
-                                      color: _selectedLanguageTab == 1 ? Colors.black : AppColors.primaryGold,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      'English Invitation',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: _selectedLanguageTab == 1 ? Colors.black : AppColors.champagne,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // 2-Column Grid of 6 Occasions
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
-              sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  childAspectRatio: 1.6,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => _buildOccasionGridCard(_occasions[index]),
-                  childCount: _occasions.length,
-                ),
-              ),
-            ),
-
-            // Featured English Invitation Card (Applies Horizontal/Vertical, Hindu/Muslim/Christian, With/Without Photos)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: GestureDetector(
-                  onTap: () => _navigateToOccasionPreferences('English Invitation'),
+                  onTap: _navigateToWeddingCategory,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF142A36), Color(0xFF1A142D)],
+                        colors: [
+                          Color(0xFFF6E3AE),
+                          Color(0xFFFCF4DF),
+                          Color(0xFFEDD08A),
+                        ],
                         begin: Alignment.centerLeft,
                         end: Alignment.centerRight,
                       ),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: const Color(0xFF2DD4BF).withValues(alpha: 0.55),
-                        width: 1.4,
-                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFD4A037), width: 1.5),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF2DD4BF).withValues(alpha: 0.16),
+                          color: const Color(0xFFEAB308).withValues(alpha: 0.25),
                           blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),
@@ -652,52 +530,300 @@ class _HomeScreenState extends State<HomeScreen> {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2DD4BF).withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: const Color(0xFF2DD4BF).withValues(alpha: 0.4),
-                            ),
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF8B1E2E).withValues(alpha: 0.12),
+                            border: Border.all(color: const Color(0xFFB45309), width: 1.2),
                           ),
                           child: const Icon(
-                            Icons.translate_rounded,
-                            color: Color(0xFF5EEAD4),
-                            size: 24,
+                            Icons.auto_awesome_rounded,
+                            color: Color(0xFF7C2D12),
+                            size: 22,
                           ),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'English Invitation',
-                                style: GoogleFonts.playfairDisplay(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
+                                'తెలుగు ఆహ్వానాలు',
+                                style: GoogleFonts.notoSansTelugu(
+                                  color: const Color(0xFF4A180D),
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.15,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Horizontal & Vertical • Hindu, Muslim, Christian & More',
+                                'తెలుగులో అందమైన ఆహ్వాన పత్రికలను సృష్టించండి',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: Colors.white70,
+                                style: GoogleFonts.notoSansTelugu(
+                                  color: const Color(0xFF6B2F1B),
                                   fontSize: 11,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          color: Color(0xFF5EEAD4),
-                          size: 16,
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFDFB85A), Color(0xFFBA8623)],
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFF78350F), width: 0.8),
+                          ),
+                          child: Text(
+                            'ఇప్పుడే చూడండి >',
+                            style: GoogleFonts.notoSansTelugu(
+                              color: const Color(0xFF2B1105),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ),
+                ),
+              ),
+            ),
+
+            // Browse by occasion & Telugu / English Invitation Switcher
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Browse by occasion',
+                          style: GoogleFonts.playfairDisplay(
+                            color: Colors.white,
+                            fontSize: 19,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1A1624),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.primaryGold.withValues(alpha: 0.35)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GestureDetector(
+                                onTap: () => setState(() => _selectedLanguageTab = 0),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: _selectedLanguageTab == 0 ? AppColors.primaryGold : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  child: Text(
+                                    'Telugu',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: _selectedLanguageTab == 0 ? Colors.black : Colors.white70,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              GestureDetector(
+                                onTap: () {
+                                  setState(() => _selectedLanguageTab = 1);
+                                  _navigateToOccasionPreferences('English Invitation');
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: _selectedLanguageTab == 1 ? AppColors.primaryGold : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  child: Text(
+                                    'English',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: _selectedLanguageTab == 1 ? Colors.black : AppColors.champagne,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Pick an occasion to discover handcrafted invitations',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: const Color(0xFF94A3B8),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // 2-Column Grid of 6 Occasions
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  childAspectRatio: 1.58,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => _buildOccasionGridCard(_occasions[index]),
+                  childCount: _occasions.length,
+                ),
+              ),
+            ),
+
+            // Decorative English Invitations Divider + Royal Floral Banner Card (Matching Page 2)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.eco_rounded, color: AppColors.primaryGold, size: 15),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Container(
+                            height: 1,
+                            color: AppColors.primaryGold.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Column(
+                            children: [
+                              Text(
+                                'English Invitations',
+                                style: GoogleFonts.playfairDisplay(
+                                  color: AppColors.champagne,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Elegant • Stylish • Timeless',
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: Colors.white60,
+                                  fontSize: 10.5,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: Container(
+                            height: 1,
+                            color: AppColors.primaryGold.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.eco_rounded, color: AppColors.primaryGold, size: 15),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    GestureDetector(
+                      onTap: () => _navigateToOccasionPreferences('English Invitation'),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [
+                              Color(0xFFF6E3AE),
+                              Color(0xFFFCF4DF),
+                              Color(0xFFEDD08A),
+                            ],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0xFFD4A037), width: 1.6),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFEAB308).withValues(alpha: 0.28),
+                              blurRadius: 14,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0xFF9F1239).withValues(alpha: 0.12),
+                                border: Border.all(color: const Color(0xFFD97706)),
+                              ),
+                              child: const Icon(
+                                Icons.local_florist_rounded,
+                                color: Color(0xFF881337),
+                                size: 22,
+                              ),
+                            ),
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'English Invitations',
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.playfairDisplay(
+                                      color: const Color(0xFF4A180D),
+                                      fontSize: 21,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Horizontal & Vertical • Hindu, Muslim & Christian',
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: const Color(0xFF6B2F1B),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              color: Color(0xFF7C2D12),
+                              size: 16,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -739,13 +865,13 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // 2-Column Vertical 9:16 Template Cards Grid
+            // 2-Column Vertical 9:16 Clean Invitation Cards Grid (No title clutter, like Page 8 reference)
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 18),
               sliver: SliverGrid(
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  childAspectRatio: 0.62, // 9:14.5 for tall portrait cards
+                  childAspectRatio: 0.65,
                   crossAxisSpacing: 14,
                   mainAxisSpacing: 14,
                 ),
